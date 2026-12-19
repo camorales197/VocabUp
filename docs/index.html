@@ -141,12 +141,48 @@
           <table class="data-table">
             <thead>
               <tr>
-                <th class="col-rank">Rank</th>
-                <th class="col-target">Target Word</th>
-                <th class="col-bridges">Known Language Bridge(s)</th>
-                <th class="col-sim">Form Similarity</th>
-                <th class="col-sem">Semantic</th>
-                <th class="col-roi">ROI</th>
+                <th class="col-rank">
+                  <button type="button" class="sort-btn" data-table="cognates" data-sort="rank">
+                    Rank <span class="sort-arrow"></span>
+                  </button>
+                </th>
+                <th class="col-target">
+                  <button type="button" class="sort-btn" data-table="cognates" data-sort="tgt">
+                    Target Word <span class="sort-arrow"></span>
+                  </button>
+                </th>
+                <th class="col-bridges">
+                  <button type="button" class="sort-btn" data-table="cognates" data-sort="src">
+                    Known Language Bridge(s) <span class="sort-arrow"></span>
+                  </button>
+                </th>
+                <th class="col-sim">
+                  <button type="button" class="sort-btn" data-table="cognates" data-sort="form_sim">
+                    Form Similarity <span class="sort-arrow"></span>
+                  </button>
+                </th>
+                <th class="col-sem">
+                  <button type="button" class="sort-btn" data-table="cognates" data-sort="sem_sim">
+                    Semantic <span class="sort-arrow"></span>
+                  </button>
+                </th>
+                <th class="col-roi">
+                  <div class="th-with-tip">
+                    <button type="button" class="sort-btn active" data-table="cognates" data-sort="roi">
+                      ROI <span class="sort-arrow"></span>
+                    </button>
+                    <span class="info-tip" tabindex="0" aria-label="How ROI is calculated">
+                      ?
+                      <span class="tip-popover" role="tooltip">
+                        <strong>Learning ROI (0.00 – 1.00)</strong><br />
+                        Balances everyday word frequency against spelling similarity:<br />
+                        <code>ROI = norm_zipf<sup>α</sup> × form_sim<sup>1−α</sup></code><br />
+                        <span id="roi-tip-weights">Current: 50% Frequency · 50% Similarity</span><br />
+                        <span class="tip-hint">Drag “Ranking Focus” above to adjust α.</span>
+                      </span>
+                    </span>
+                  </div>
+                </th>
               </tr>
             </thead>
             <tbody id="cognates-tbody"></tbody>
@@ -159,12 +195,36 @@
           <table class="data-table">
             <thead>
               <tr>
-                <th class="col-rank">Rank</th>
-                <th class="col-target">Target Word</th>
-                <th class="col-trap">Looks Like (Trap)</th>
-                <th class="col-meaning">Actually Means</th>
-                <th class="col-sim">Form Similarity</th>
-                <th class="col-note">Cross-Language Note</th>
+                <th class="col-rank">
+                  <button type="button" class="sort-btn" data-table="ff" data-sort="rank">
+                    Rank <span class="sort-arrow"></span>
+                  </button>
+                </th>
+                <th class="col-target">
+                  <button type="button" class="sort-btn" data-table="ff" data-sort="tgt">
+                    Target Word <span class="sort-arrow"></span>
+                  </button>
+                </th>
+                <th class="col-trap">
+                  <button type="button" class="sort-btn" data-table="ff" data-sort="lookalike_src">
+                    Looks Like (Trap) <span class="sort-arrow"></span>
+                  </button>
+                </th>
+                <th class="col-meaning">
+                  <button type="button" class="sort-btn" data-table="ff" data-sort="actual_src">
+                    Actually Means <span class="sort-arrow"></span>
+                  </button>
+                </th>
+                <th class="col-sim">
+                  <button type="button" class="sort-btn" data-table="ff" data-sort="form_sim">
+                    Form Similarity <span class="sort-arrow"></span>
+                  </button>
+                </th>
+                <th class="col-note">
+                  <button type="button" class="sort-btn active" data-table="ff" data-sort="danger">
+                    Cross-Language Note <span class="sort-arrow"></span>
+                  </button>
+                </th>
               </tr>
             </thead>
             <tbody id="ff-tbody"></tbody>

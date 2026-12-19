@@ -12,6 +12,8 @@ const state = {
   hideExact: false,
   search: "",
   page: 1,
+  sortCognates: { key: "roi", dir: "desc" },
+  sortFF: { key: "danger", dir: "desc" },
   mergedCognates: [],
   mergedFalseFriends: [],
   filteredCognates: [],
@@ -40,6 +42,7 @@ const el = {
   simValue: document.getElementById("sim-value"),
   balanceSlider: document.getElementById("balance-slider"),
   balanceLabel: document.getElementById("balance-label"),
+  roiTipWeights: document.getElementById("roi-tip-weights"),
   hideExact: document.getElementById("hide-exact"),
   statusBanner: document.getElementById("status-banner"),
   cognatesPanel: document.getElementById("cognates-panel"),
@@ -190,6 +193,54 @@ function mergeDatasets(datasets) {
   state.mergedFalseFriends = falseFriends;
 }
 
+function sortCognatesList(list) {
+  const { key, dir } = state.sortCognates;
+  const mult = dir === "asc" ? 1 : -1;
+  list.sort((a, b) => {
+    let cmp = 0;
+    if (key === "rank") cmp = a.rank - b.rank;
+    else if (key === "tgt") cmp = a.tgt.localeCompare(b.tgt);
+    else if (key === "src") cmp = a.best.src.localeCompare(b.best.src);
+    else if (key === "form_sim") cmp = a.best.form_sim - b.best.form_sim;
+    else if (key === "sem_sim") cmp = a.best.sem_sim - b.best.sem_sim;
+    else cmp = a.roi - b.roi;
+    return cmp !== 0 ? cmp * mult : a.rank - b.rank;
+  });
+}
+
+function sortFalseFriendsList(list) {
+  const { key, dir } = state.sortFF;
+  const mult = dir === "asc" ? 1 : -1;
+  list.sort((a, b) => {
+    let cmp = 0;
+    if (key === "rank") cmp = a.rank - b.rank;
+    else if (key === "tgt") cmp = a.tgt.localeCompare(b.tgt);
+    else if (key === "lookalike_src") cmp = a.lookalike_src.localeCompare(b.lookalike_src);
+    else if (key === "actual_src") cmp = (a.actual_src[0] || "").localeCompare(b.actual_src[0] || "");
+    else if (key === "form_sim") cmp = a.form_sim - b.form_sim;
+    else {
+      // Sort by true-friend note presence first, then danger score
+      const tfDiff = (a.true_friend_bridges.length > 0 ? 1 : 0) - (b.true_friend_bridges.length > 0 ? 1 : 0);
+      cmp = tfDiff !== 0 ? tfDiff : a.danger - b.danger;
+    }
+    return cmp !== 0 ? cmp * mult : a.rank - b.rank;
+  });
+}
+
+function updateSortIndicators() {
+  document.querySelectorAll(".sort-btn").forEach((btn) => {
+    const table = btn.dataset.table;
+    const key = btn.dataset.sort;
+    const activeSort = table === "cognates" ? state.sortCognates : state.sortFF;
+    const isActive = activeSort.key === key;
+    btn.classList.toggle("active", isActive);
+    const arrow = btn.querySelector(".sort-arrow");
+    if (arrow) {
+      arrow.textContent = isActive ? (activeSort.dir === "asc" ? "▲" : "▼") : "⇅";
+    }
+  });
+}
+
 function applyFiltersAndSort() {
   const q = state.search.trim().toLowerCase();
 
@@ -210,10 +261,10 @@ function applyFiltersAndSort() {
     cognates.push({ ...item, roi });
   }
 
-  cognates.sort((a, b) => b.roi - a.roi || a.rank - b.rank);
+  sortCognatesList(cognates);
   state.filteredCognates = cognates;
 
-  // Filter false friends
+  // Filter & sort false friends
   const ffs = state.mergedFalseFriends.filter((ff) => {
     if (!q) return true;
     return (
@@ -222,8 +273,10 @@ function applyFiltersAndSort() {
       ff.actual_src.some((w) => w.toLowerCase().includes(q))
     );
   });
+  sortFalseFriendsList(ffs);
   state.filteredFalseFriends = ffs;
   state.page = 1;
+  updateSortIndicators();
 }
 
 function renderStats() {
@@ -475,6 +528,9 @@ function updateBalanceLabel() {
   if (f === 50) el.balanceLabel.textContent = "Balanced (50/50)";
   else if (f > 50) el.balanceLabel.textContent = `Frequency (${f}/${s})`;
   else el.balanceLabel.textContent = `Similarity (${s}/${f})`;
+  if (el.roiTipWeights) {
+    el.roiTipWeights.textContent = `Current: ${f}% Frequency (α=${state.freqWeight.toFixed(1)}) · ${s}% Similarity`;
+  }
 }
 
 function downloadFile(filename, content, mimeType) {
@@ -597,9 +653,37 @@ function wireEvents() {
 
   el.balanceSlider.addEventListener("input", () => {
     state.freqWeight = Number(el.balanceSlider.value);
+    state.sortCognates = { key: "roi", dir: "desc" };
     updateBalanceLabel();
     applyFiltersAndSort();
     renderTable();
+  });
+
+  document.querySelectorAll(".sort-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const table = btn.dataset.table;
+      const key = btn.dataset.sort;
+      const ascByDefault = ["rank", "tgt", "src", "lookalike_src", "actual_src"].includes(key);
+
+      if (table === "cognates") {
+        if (state.sortCognates.key === key) {
+          state.sortCognates.dir = state.sortCognates.dir === "asc" ? "desc" : "asc";
+        } else {
+          state.sortCognates = { key, dir: ascByDefault ? "asc" : "desc" };
+        }
+        sortCognatesList(state.filteredCognates);
+      } else {
+        if (state.sortFF.key === key) {
+          state.sortFF.dir = state.sortFF.dir === "asc" ? "desc" : "asc";
+        } else {
+          state.sortFF = { key, dir: ascByDefault ? "asc" : "desc" };
+        }
+        sortFalseFriendsList(state.filteredFalseFriends);
+      }
+      state.page = 1;
+      updateSortIndicators();
+      renderTable();
+    });
   });
 
   el.hideExact.addEventListener("change", () => {

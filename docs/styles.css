@@ -427,7 +427,7 @@ body {
 
 /* Table */
 .table-card {
-  overflow: hidden;
+  overflow: visible;
 }
 
 .status-banner {
@@ -458,6 +458,115 @@ body {
   padding: 11px 14px;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
+}
+
+.sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sort-btn:hover,
+.sort-btn.active {
+  color: var(--text);
+}
+
+.sort-arrow {
+  font-size: 0.72rem;
+  opacity: 0.4;
+}
+
+.sort-btn:hover .sort-arrow {
+  opacity: 0.8;
+}
+
+.sort-btn.active .sort-arrow {
+  opacity: 1;
+  color: var(--primary);
+}
+
+.th-with-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.info-tip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  color: var(--text);
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: help;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.info-tip:hover,
+.info-tip:focus {
+  background: var(--primary);
+  color: #fff;
+  outline: none;
+}
+
+.tip-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 265px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.45;
+  white-space: normal;
+  text-transform: none;
+  letter-spacing: 0;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.22);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  z-index: 50;
+}
+
+.tip-popover code {
+  display: inline-block;
+  margin: 4px 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.12);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.76rem;
+  color: #93c5fd;
+}
+
+.tip-hint {
+  color: #94a3b8;
+  font-size: 0.73rem;
+}
+
+.info-tip:hover .tip-popover,
+.info-tip:focus .tip-popover {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
 }
 
 .data-table td {
