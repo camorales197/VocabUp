@@ -1,0 +1,89 @@
+{
+  "generated_at": "2026-12-19T21:28:49+00:00",
+  "languages": {
+    "en": {
+      "code": "en",
+      "name": "English",
+      "native_name": "English",
+      "color": "#059669"
+    },
+    "es": {
+      "code": "es",
+      "name": "Spanish",
+      "native_name": "Español",
+      "color": "#e11d48"
+    },
+    "fr": {
+      "code": "fr",
+      "name": "French",
+      "native_name": "Français",
+      "color": "#2563eb"
+    },
+    "it": {
+      "code": "it",
+      "name": "Italian",
+      "native_name": "Italiano",
+      "color": "#d97706"
+    },
+    "pt": {
+      "code": "pt",
+      "name": "Portuguese",
+      "native_name": "Português",
+      "color": "#7c3aed"
+    }
+  },
+  "pairs": [
+    {
+      "source": "en",
+      "target": "fr",
+      "file": "en-fr.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3352,
+        "cognates_sim_70": 2786,
+        "cognates_exact": 1382,
+        "false_friends_total": 200
+      }
+    },
+    {
+      "source": "es",
+      "target": "fr",
+      "file": "es-fr.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3526,
+        "cognates_sim_70": 2705,
+        "cognates_exact": 758,
+        "false_friends_total": 104
+      }
+    },
+    {
+      "source": "it",
+      "target": "fr",
+      "file": "it-fr.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3609,
+        "cognates_sim_70": 2572,
+        "cognates_exact": 656,
+        "false_friends_total": 110
+      }
+    },
+    {
+      "source": "pt",
+      "target": "fr",
+      "file": "pt-fr.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3537,
+        "cognates_sim_70": 2593,
+        "cognates_exact": 679,
+        "false_friends_total": 137
+      }
+    }
+  ]
+}

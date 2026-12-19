@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "vocabup"
+version = "0.1.0"
+description = "Language-agnostic N-to-1 cognate discovery and false-friend detection for language learners."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "rapidfuzz>=3.9",
+    "requests>=2.31",
+    "sentence-transformers>=3.0",
+    "simplemma>=1.1",
+    "stopwordsiso>=0.6.1",
+    "tqdm>=4.66",
+    "typer>=0.12",
+    "wordfreq>=3.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+vocabup = "vocabup.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["vocabup"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+

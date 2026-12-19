@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VocabUp — N-to-1 Cognate &amp; False Friend Explorer</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232563eb'/><text x='16' y='22' font-size='18' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='white'>V</text></svg>" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div>
+        <div class="brand">
+          <span class="brand-badge">VocabUp</span>
+          <h1>Cognate &amp; False-Friend Explorer</h1>
+        </div>
+        <p class="subtitle">
+          Discover high-frequency vocabulary you almost already know from <strong>N source languages → 1 target language</strong>, and spot tricky false friends.
+        </p>
+      </div>
+      <div class="header-actions">
+        <button id="btn-export-csv" class="btn btn-secondary" title="Download current filtered list as CSV">
+          Export CSV
+        </button>
+        <button id="btn-export-anki" class="btn btn-primary" title="Download current filtered list as Anki-ready TSV">
+          Export Anki (.tsv)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Language Selector Panel -->
+    <section class="card selector-card" aria-label="Language selection">
+      <div class="selector-grid">
+        <div class="selector-group">
+          <label class="field-label" for="target-select">Target Language (Learning)</label>
+          <select id="target-select" class="select-input"></select>
+        </div>
+
+        <div class="selector-group selector-sources">
+          <span class="field-label">Known Source Languages (Select 1 to N)</span>
+          <div id="source-chips" class="chip-row" role="group" aria-label="Source languages"></div>
+        </div>
+      </div>
+
+      <div class="preset-row">
+        <span class="preset-label">Quick presets:</span>
+        <div id="preset-buttons" class="chip-row"></div>
+      </div>
+    </section>
+
+    <!-- Coverage & Stats Summary -->
+    <section class="stats-grid" aria-label="Coverage statistics">
+      <div class="card stat-card">
+        <span class="stat-label">Vocabulary Unlocked</span>
+        <div class="stat-value" id="stat-unlocked">—</div>
+        <div class="stat-sub" id="stat-unlocked-sub">Select at least one source language</div>
+      </div>
+
+      <div class="card stat-card stat-card-wide">
+        <span class="stat-label">Best-Bridge Breakdown (N → 1 Contribution)</span>
+        <div id="stat-breakdown-bar" class="stacked-bar" aria-hidden="true"></div>
+        <div id="stat-breakdown-legend" class="legend-row"></div>
+      </div>
+
+      <div class="card stat-card">
+        <span class="stat-label">False Friends Flagged</span>
+        <div class="stat-value stat-value-warn" id="stat-ff">—</div>
+        <div class="stat-sub" id="stat-ff-sub">High-confidence traps</div>
+      </div>
+    </section>
+
+    <!-- Tabs & Filters -->
+    <section class="card controls-card" aria-label="Filters and view controls">
+      <div class="tabs-bar">
+        <div class="tab-group" role="tablist">
+          <button id="tab-cognates" class="tab-btn active" role="tab" aria-selected="true">
+            Cognates <span class="tab-count" id="tab-count-cognates">0</span>
+          </button>
+          <button id="tab-ff" class="tab-btn" role="tab" aria-selected="false">
+            False Friends <span class="tab-count tab-count-warn" id="tab-count-ff">0</span>
+          </button>
+        </div>
+
+        <div class="search-wrap">
+          <input
+            id="search-input"
+            type="search"
+            class="text-input"
+            placeholder="Search target word, source cognate, or meaning..."
+            aria-label="Search words"
+          />
+        </div>
+      </div>
+
+      <div id="cognate-filters" class="filters-grid">
+        <div class="filter-item">
+          <label class="field-label" for="tier-select">Frequency Tier</label>
+          <select id="tier-select" class="select-input">
+            <option value="5000">Top 5,000 words</option>
+            <option value="2500">Top 2,500 words</option>
+            <option value="1000">Top 1,000 words</option>
+          </select>
+        </div>
+
+        <div class="filter-item">
+          <label class="field-label" for="sim-slider">
+            Min Form Similarity: <strong id="sim-value">70%</strong>
+          </label>
+          <input id="sim-slider" type="range" min="0.50" max="1.00" step="0.02" value="0.70" />
+        </div>
+
+        <div class="filter-item">
+          <label class="field-label" for="balance-slider">
+            Ranking Focus: <strong id="balance-label">Balanced (50/50)</strong>
+          </label>
+          <div class="slider-ends">
+            <span>Similarity</span>
+            <input id="balance-slider" type="range" min="0" max="1" step="0.1" value="0.5" />
+            <span>Frequency</span>
+          </div>
+        </div>
+
+        <div class="filter-item filter-checkbox">
+          <label class="checkbox-label">
+            <input id="hide-exact" type="checkbox" />
+            <span>Hide exact identical words</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results Table -->
+    <section class="card table-card">
+      <div id="status-banner" class="status-banner hidden"></div>
+
+      <div id="cognates-panel">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="col-rank">Rank</th>
+                <th class="col-target">Target Word</th>
+                <th class="col-bridges">Known Language Bridge(s)</th>
+                <th class="col-sim">Form Similarity</th>
+                <th class="col-sem">Semantic</th>
+                <th class="col-roi">ROI</th>
+              </tr>
+            </thead>
+            <tbody id="cognates-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="ff-panel" class="hidden">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="col-rank">Rank</th>
+                <th class="col-target">Target Word</th>
+                <th class="col-trap">Looks Like (Trap)</th>
+                <th class="col-meaning">Actually Means</th>
+                <th class="col-sim">Form Similarity</th>
+                <th class="col-note">Cross-Language Note</th>
+              </tr>
+            </thead>
+            <tbody id="ff-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="pagination-bar" id="pagination-bar">
+        <span id="pagination-info" class="pagination-info"></span>
+        <div class="pagination-actions">
+          <button id="btn-prev" class="btn btn-secondary btn-sm">Previous</button>
+          <button id="btn-next" class="btn btn-secondary btn-sm">Next</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <span>VocabUp — Built offline with <code>wordfreq</code>, <code>simplemma</code>, MUSE bilingual dictionaries, <code>rapidfuzz</code>, and multilingual embeddings.</span>
+    </div>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
