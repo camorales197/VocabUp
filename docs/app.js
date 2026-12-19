@@ -136,7 +136,6 @@ const el = {
   langPopover: document.getElementById("lang-popover"),
   targetSelect: document.getElementById("target-select"),
   sourceChips: document.getElementById("source-chips"),
-  presetButtons: document.getElementById("preset-buttons"),
   btnOpenSetup: document.getElementById("btn-open-setup"),
   headerStreak: document.getElementById("header-streak"),
   headerLearned: document.getElementById("header-learned"),
@@ -675,37 +674,6 @@ function renderLanguageControls() {
     btn.innerHTML = `${info.flag}${escapeHtml(info.name)}`;
     btn.addEventListener("click", () => toggleSource(code));
     el.sourceChips.appendChild(btn);
-  }
-
-  const tgtBadge = `${tgtInfo.flag} ${state.target.toUpperCase()}`;
-  const fmtSrc = (codes) => codes.map((c) => langInfo(c).flag).join("+");
-  const presets = [];
-  if (sources.includes("es")) presets.push({ html: `${fmtSrc(["es"])} → ${tgtBadge}`, sources: ["es"] });
-  if (sources.includes("en")) presets.push({ html: `${fmtSrc(["en"])} → ${tgtBadge}`, sources: ["en"] });
-  if (sources.includes("es") && sources.includes("en")) {
-    presets.push({ html: `${fmtSrc(["es", "en"])} → ${tgtBadge}`, sources: ["es", "en"] });
-  }
-  if (["es", "en", "it", "pt"].every((s) => sources.includes(s))) {
-    presets.push({ html: `${fmtSrc(["es", "en", "it", "pt"])} → ${tgtBadge}`, sources: ["es", "en", "it", "pt"] });
-  }
-  if (sources.length >= 4) {
-    presets.push({ html: `🌐 All ${sources.length} → ${tgtBadge}`, sources: [...sources] });
-  }
-
-  el.presetButtons.innerHTML = "";
-  const activeKey = [...state.sources].sort().join(",");
-  for (const preset of presets) {
-    const presetKey = [...preset.sources].sort().join(",");
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = `preset-btn ${activeKey === presetKey ? "active" : ""}`;
-    btn.innerHTML = preset.html;
-    btn.addEventListener("click", () => {
-      state.sources = [...preset.sources];
-      saveLanguagePrefs();
-      reloadData();
-    });
-    el.presetButtons.appendChild(btn);
   }
 }
 
