@@ -76,13 +76,68 @@ def _parse_muse_file(
     return pairs
 
 
-def load_bilingual_lexicon(
+def pivot_lexicons(
+    src_to_pivot: BilingualLexicon,
+    pivot_to_tgt: BilingualLexicon,
+) -> BilingualLexicon:
+    """Compose two bilingual lexicons (`src <-> pivot` and `pivot <-> tgt`) into `src <-> tgt`.
+
+    Uses mutual pairs on each leg when available to limit polysemy expansion while
+    preserving strong recall; downstream semantic embeddings filter any residual noise.
+    """
+    src = src_to_pivot.src
+    tgt = pivot_to_tgt.tgt
+
+    # Build pivot -> set[src] and pivot -> set[tgt] maps.
+    pivot_to_srcs: dict[str, set[str]] = defaultdict(set)
+    for s_w, p_w in src_to_pivot.mutual_pairs:
+        pivot_to_srcs[p_w].add(s_w)
+    # Fall back to one-way links for pivot words that had no mutual link.
+    for p_w, srcs in src_to_pivot.tgt_to_src.items():
+        if p_w not in pivot_to_srcs:
+            pivot_to_srcs[p_w].update(srcs)
+
+    pivot_to_tgts: dict[str, set[str]] = defaultdict(set)
+    for p_w, t_w in pivot_to_tgt.mutual_pairs:
+        pivot_to_tgts[p_w].add(t_w)
+    for p_w, tgts in pivot_to_tgt.src_to_tgt.items():
+        if p_w not in pivot_to_tgts:
+            pivot_to_tgts[p_w].update(tgts)
+
+    tgt_to_src: dict[str, set[str]] = defaultdict(set)
+    src_to_tgt: dict[str, set[str]] = defaultdict(set)
+    mutual_pairs: set[tuple[str, str]] = set()
+
+    common_pivots = set(pivot_to_srcs.keys()) & set(pivot_to_tgts.keys())
+    for p_w in common_pivots:
+        srcs = pivot_to_srcs[p_w]
+        tgts = pivot_to_tgts[p_w]
+        # Skip ultra-polysemous pivot hubs that create noisy cross-products.
+        if len(srcs) > 8 or len(tgts) > 8:
+            continue
+        for s_w in srcs:
+            s_mutual = src_to_pivot.is_mutual(s_w, p_w)
+            for t_w in tgts:
+                tgt_to_src[t_w].add(s_w)
+                src_to_tgt[s_w].add(t_w)
+                if s_mutual and pivot_to_tgt.is_mutual(p_w, t_w):
+                    mutual_pairs.add((s_w, t_w))
+
+    return BilingualLexicon(
+        src=src,
+        tgt=tgt,
+        tgt_to_src=dict(tgt_to_src),
+        src_to_tgt=dict(src_to_tgt),
+        mutual_pairs=mutual_pairs,
+    )
+
+
+def _load_direct_muse_lexicon(
     src: str,
     tgt: str,
     cache_dir: Path,
     min_word_len: int = 3,
 ) -> BilingualLexicon:
-    """Load both `{src}-{tgt}` and `{tgt}-{src}` MUSE dictionaries into a unified lexicon."""
     fwd_path = download_muse_dict(src, tgt, cache_dir)
     rev_path = download_muse_dict(tgt, src, cache_dir)
 
@@ -107,3 +162,20 @@ def load_bilingual_lexicon(
         src_to_tgt=dict(src_to_tgt),
         mutual_pairs=mutual_pairs,
     )
+
+
+def load_bilingual_lexicon(
+    src: str,
+    tgt: str,
+    cache_dir: Path,
+    min_word_len: int = 3,
+) -> BilingualLexicon:
+    """Load `{src}-{tgt}` MUSE lexicon, automatically pivoting via English if needed."""
+    try:
+        return _load_direct_muse_lexicon(src, tgt, cache_dir, min_word_len=min_word_len)
+    except requests.HTTPError:
+        if src == "en" or tgt == "en":
+            raise
+        src_en = _load_direct_muse_lexicon(src, "en", cache_dir, min_word_len=min_word_len)
+        en_tgt = _load_direct_muse_lexicon("en", tgt, cache_dir, min_word_len=min_word_len)
+        return pivot_lexicons(src_en, en_tgt)

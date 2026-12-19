@@ -101,3 +101,29 @@ def test_find_false_friends_flags_divergent_lookalike_and_skips_true_translation
     assert ffs[0]["tgt"] == "librairie"
     assert ffs[0]["lookalike_src"] == "library"
     assert ffs[0]["actual_src"] == ["bookstore"]
+
+
+def test_pivot_lexicons_composes_via_english() -> None:
+    from vocabup.lexicon import pivot_lexicons
+
+    nl_en = BilingualLexicon(
+        src="nl",
+        tgt="en",
+        tgt_to_src={"station": {"station"}, "bicycle": {"fiets"}},
+        src_to_tgt={"station": {"station"}, "fiets": {"bicycle"}},
+        mutual_pairs={("station", "station"), ("fiets", "bicycle")},
+    )
+    en_fr = BilingualLexicon(
+        src="en",
+        tgt="fr",
+        tgt_to_src={"station": {"station"}, "vélo": {"bicycle"}},
+        src_to_tgt={"station": {"station"}, "bicycle": {"vélo"}},
+        mutual_pairs={("station", "station"), ("bicycle", "vélo")},
+    )
+
+    nl_fr = pivot_lexicons(nl_en, en_fr)
+    assert nl_fr.src == "nl"
+    assert nl_fr.tgt == "fr"
+    assert nl_fr.is_translation("station", "station")
+    assert nl_fr.is_mutual("station", "station")
+    assert nl_fr.is_translation("fiets", "vélo")

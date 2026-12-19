@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T21:28:49+00:00",
+  "generated_at": "2026-12-19T21:37:49+00:00",
   "languages": {
     "en": {
       "code": "en",
@@ -25,6 +25,12 @@
       "native_name": "Italiano",
       "color": "#d97706"
     },
+    "nl": {
+      "code": "nl",
+      "name": "Dutch",
+      "native_name": "Nederlands",
+      "color": "#ea580c"
+    },
     "pt": {
       "code": "pt",
       "name": "Portuguese",
@@ -47,6 +53,19 @@
       }
     },
     {
+      "source": "en",
+      "target": "nl",
+      "file": "en-nl.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 2540,
+        "cognates_sim_70": 1972,
+        "cognates_exact": 1112,
+        "false_friends_total": 133
+      }
+    },
+    {
       "source": "es",
       "target": "fr",
       "file": "es-fr.json",
@@ -60,6 +79,32 @@
       }
     },
     {
+      "source": "es",
+      "target": "nl",
+      "file": "es-nl.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 2164,
+        "cognates_sim_70": 1606,
+        "cognates_exact": 745,
+        "false_friends_total": 60
+      }
+    },
+    {
+      "source": "fr",
+      "target": "nl",
+      "file": "fr-nl.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 2286,
+        "cognates_sim_70": 1797,
+        "cognates_exact": 948,
+        "false_friends_total": 73
+      }
+    },
+    {
       "source": "it",
       "target": "fr",
       "file": "it-fr.json",
@@ -70,6 +115,19 @@
         "cognates_sim_70": 2572,
         "cognates_exact": 656,
         "false_friends_total": 110
+      }
+    },
+    {
+      "source": "nl",
+      "target": "fr",
+      "file": "nl-fr.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 2526,
+        "cognates_sim_70": 1984,
+        "cognates_exact": 895,
+        "false_friends_total": 169
       }
     },
     {

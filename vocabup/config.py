@@ -23,6 +23,7 @@ LANGUAGES: dict[str, LanguageInfo] = {
     "it": LanguageInfo(code="it", name="Italian", native_name="Italiano", color="#d97706"),
     "pt": LanguageInfo(code="pt", name="Portuguese", native_name="Português", color="#7c3aed"),
     "de": LanguageInfo(code="de", name="German", native_name="Deutsch", color="#0891b2"),
+    "nl": LanguageInfo(code="nl", name="Dutch", native_name="Nederlands", color="#ea580c"),
 }
 
 

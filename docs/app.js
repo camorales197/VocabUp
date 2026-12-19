@@ -379,11 +379,18 @@ function renderLanguageControls() {
   const presets = [];
   if (sources.includes("es")) presets.push({ label: `ES → ${state.target.toUpperCase()}`, sources: ["es"] });
   if (sources.includes("en")) presets.push({ label: `EN → ${state.target.toUpperCase()}`, sources: ["en"] });
+  if (sources.includes("nl")) presets.push({ label: `NL → ${state.target.toUpperCase()}`, sources: ["nl"] });
   if (sources.includes("es") && sources.includes("en")) {
     presets.push({ label: `ES + EN → ${state.target.toUpperCase()}`, sources: ["es", "en"] });
   }
+  if (["es", "en", "fr"].every((s) => sources.includes(s))) {
+    presets.push({ label: `ES + EN + FR → ${state.target.toUpperCase()}`, sources: ["es", "en", "fr"] });
+  }
   if (["es", "en", "it", "pt"].every((s) => sources.includes(s))) {
     presets.push({ label: `ES + EN + IT + PT → ${state.target.toUpperCase()}`, sources: ["es", "en", "it", "pt"] });
+  }
+  if (["es", "en", "it", "pt", "nl"].every((s) => sources.includes(s))) {
+    presets.push({ label: `All 5 → ${state.target.toUpperCase()}`, sources: ["es", "en", "it", "pt", "nl"] });
   }
 
   el.presetButtons.innerHTML = "";
