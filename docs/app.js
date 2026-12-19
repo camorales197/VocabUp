@@ -1,61 +1,5 @@
 const PAGE_SIZE = 75;
-
-const state = {
-  manifest: null,
-  pairCache: new Map(), // "src-tgt" -> parsed JSON
-  target: "fr",
-  sources: ["es", "en"],
-  activeTab: "cognates", // "cognates" | "ff"
-  tier: 5000,
-  minSim: 0.70,
-  freqWeight: 0.5,
-  hideExact: false,
-  search: "",
-  page: 1,
-  sortCognates: { key: "roi", dir: "desc" },
-  sortFF: { key: "danger", dir: "desc" },
-  mergedCognates: [],
-  mergedFalseFriends: [],
-  filteredCognates: [],
-  filteredFalseFriends: [],
-  topN: 5000,
-};
-
-const el = {
-  targetSelect: document.getElementById("target-select"),
-  sourceChips: document.getElementById("source-chips"),
-  presetButtons: document.getElementById("preset-buttons"),
-  statUnlocked: document.getElementById("stat-unlocked"),
-  statUnlockedSub: document.getElementById("stat-unlocked-sub"),
-  statBreakdownBar: document.getElementById("stat-breakdown-bar"),
-  statBreakdownLegend: document.getElementById("stat-breakdown-legend"),
-  statFF: document.getElementById("stat-ff"),
-  statFFSub: document.getElementById("stat-ff-sub"),
-  tabCognates: document.getElementById("tab-cognates"),
-  tabFF: document.getElementById("tab-ff"),
-  tabCountCognates: document.getElementById("tab-count-cognates"),
-  tabCountFF: document.getElementById("tab-count-ff"),
-  searchInput: document.getElementById("search-input"),
-  cognateFilters: document.getElementById("cognate-filters"),
-  tierSelect: document.getElementById("tier-select"),
-  simSlider: document.getElementById("sim-slider"),
-  simValue: document.getElementById("sim-value"),
-  balanceSlider: document.getElementById("balance-slider"),
-  balanceLabel: document.getElementById("balance-label"),
-  roiTipWeights: document.getElementById("roi-tip-weights"),
-  hideExact: document.getElementById("hide-exact"),
-  statusBanner: document.getElementById("status-banner"),
-  cognatesPanel: document.getElementById("cognates-panel"),
-  ffPanel: document.getElementById("ff-panel"),
-  cognatesTbody: document.getElementById("cognates-tbody"),
-  ffTbody: document.getElementById("ff-tbody"),
-  paginationBar: document.getElementById("pagination-bar"),
-  paginationInfo: document.getElementById("pagination-info"),
-  btnPrev: document.getElementById("btn-prev"),
-  btnNext: document.getElementById("btn-next"),
-  btnExportCsv: document.getElementById("btn-export-csv"),
-  btnExportAnki: document.getElementById("btn-export-anki"),
-};
+const STORAGE_KEY = "vocabup_state_v2";
 
 const DEFAULT_FLAGS = {
   es: "🇪🇸",
@@ -67,13 +11,344 @@ const DEFAULT_FLAGS = {
   nl: "🇳🇱",
 };
 
+const SPEECH_LOCALES = {
+  fr: "fr-FR",
+  es: "es-ES",
+  en: "en-US",
+  it: "it-IT",
+  pt: "pt-PT",
+  de: "de-DE",
+  nl: "nl-NL",
+};
+
+// High-frequency noise words (web brands, English function words, proper nouns)
+// filtered out of active study modes (Daily 10 & Quiz) so every card feels worthwhile.
+const STUDY_NOISE = new Set([
+  "the", "and", "for", "new", "http", "www", "com", "org", "html", "pdf",
+  "facebook", "youtube", "twitter", "google", "instagram", "wikipedia",
+  "john", "david", "paul", "jean", "pierre", "marc", "paris", "france",
+  "london", "york", "berlin", "madrid", "roma", "amsterdam", "brussels",
+]);
+
+// Curated suffix pattern rules across Latin-script European languages.
+// Automatically matched against the user's active source -> target pairs!
+const PATTERN_RULES = [
+  { id: "es_cion_fr_tion", src: "es", tgt: "fr", sSuf: "ción", tSuf: "tion", label: "-ción → -tion" },
+  { id: "es_dad_fr_te", src: "es", tgt: "fr", sSuf: "dad", tSuf: "té", label: "-dad → -té" },
+  { id: "es_mente_fr_ment", src: "es", tgt: "fr", sSuf: "mente", tSuf: "ment", label: "-mente → -ment" },
+  { id: "es_ico_fr_ique", src: "es", tgt: "fr", sSuf: "ico", tSuf: "ique", label: "-ico → -ique" },
+  { id: "es_oso_fr_eux", src: "es", tgt: "fr", sSuf: "oso", tSuf: "eux", label: "-oso → -eux" },
+  { id: "es_ia_fr_ie", src: "es", tgt: "fr", sSuf: "ia", tSuf: "ie", label: "-ia → -ie" },
+  { id: "es_ar_fr_er", src: "es", tgt: "fr", sSuf: "ar", tSuf: "er", label: "-ar → -er" },
+  { id: "es_o_fr_e", src: "es", tgt: "fr", sSuf: "o", tSuf: "e", label: "-o → -e" },
+  { id: "en_ty_fr_te", src: "en", tgt: "fr", sSuf: "ty", tSuf: "té", label: "-ty → -té" },
+  { id: "en_ic_fr_ique", src: "en", tgt: "fr", sSuf: "ic", tSuf: "ique", label: "-ic → -ique" },
+  { id: "en_ous_fr_eux", src: "en", tgt: "fr", sSuf: "ous", tSuf: "eux", label: "-ous → -eux" },
+  { id: "en_y_fr_ie", src: "en", tgt: "fr", sSuf: "y", tSuf: "ie", label: "-y → -ie" },
+  { id: "it_zione_fr_tion", src: "it", tgt: "fr", sSuf: "zione", tSuf: "tion", label: "-zione → -tion" },
+  { id: "it_ta_fr_te", src: "it", tgt: "fr", sSuf: "tà", tSuf: "té", label: "-tà → -té" },
+  { id: "pt_cao_fr_tion", src: "pt", tgt: "fr", sSuf: "ção", tSuf: "tion", label: "-ção → -tion" },
+  { id: "pt_dade_fr_te", src: "pt", tgt: "fr", sSuf: "dade", tSuf: "té", label: "-dade → -té" },
+  // Dutch target patterns
+  { id: "en_tion_nl_tie", src: "en", tgt: "nl", sSuf: "tion", tSuf: "tie", label: "-tion → -tie" },
+  { id: "es_cion_nl_tie", src: "es", tgt: "nl", sSuf: "ción", tSuf: "tie", label: "-ción → -tie" },
+  { id: "fr_tion_nl_tie", src: "fr", tgt: "nl", sSuf: "tion", tSuf: "tie", label: "-tion → -tie" },
+  { id: "en_ic_nl_isch", src: "en", tgt: "nl", sSuf: "ic", tSuf: "isch", label: "-ic → -isch" },
+  { id: "en_ty_nl_teit", src: "en", tgt: "nl", sSuf: "ty", tSuf: "teit", label: "-ty → -teit" },
+  { id: "de_ung_nl_ing", src: "de", tgt: "nl", sSuf: "ung", tSuf: "ing", label: "-ung → -ing" },
+  { id: "de_heit_nl_heid", src: "de", tgt: "nl", sSuf: "heit", tSuf: "heid", label: "-heit → -heid" },
+  // Spanish / Italian / Portuguese / German targets
+  { id: "fr_tion_es_cion", src: "fr", tgt: "es", sSuf: "tion", tSuf: "ción", label: "-tion → -ción" },
+  { id: "en_tion_es_cion", src: "en", tgt: "es", sSuf: "tion", tSuf: "ción", label: "-tion → -ción" },
+  { id: "en_ty_es_dad", src: "en", tgt: "es", sSuf: "ty", tSuf: "dad", label: "-ty → -dad" },
+  { id: "es_cion_it_zione", src: "es", tgt: "it", sSuf: "ción", tSuf: "zione", label: "-ción → -zione" },
+  { id: "es_cion_pt_cao", src: "es", tgt: "pt", sSuf: "ción", tSuf: "ção", label: "-ción → -ção" },
+  { id: "en_tion_de_tion", src: "en", tgt: "de", sSuf: "tion", tSuf: "tion", label: "-tion → -tion" },
+  { id: "en_ic_de_isch", src: "en", tgt: "de", sSuf: "ic", tSuf: "isch", label: "-ic → -isch" },
+];
+
+const state = {
+  manifest: null,
+  pairCache: new Map(),
+  view: "today", // "today" | "packs" | "quiz" | "explorer"
+  target: "fr",
+  sources: ["es", "en"],
+
+  // Merged datasets
+  topN: 5000,
+  mergedCognates: [],
+  mergedFalseFriends: [],
+  packs: [],
+
+  // Explorer state
+  explorerTab: "cognates",
+  tier: 5000,
+  minSim: 0.70,
+  freqWeight: 0.5,
+  hideExact: false,
+  hideLearned: false,
+  showAdvancedCols: false,
+  search: "",
+  activePackFilter: null, // { id, title, words: Set<string> }
+  page: 1,
+  sortCognates: { key: "roi", dir: "desc" },
+  sortFF: { key: "danger", dir: "desc" },
+  filteredCognates: [],
+  filteredFalseFriends: [],
+
+  // Flashcard session state
+  fc: {
+    active: false,
+    title: "Daily 10",
+    deck: [],
+    index: 0,
+    flipped: false,
+    gotItCount: 0,
+    autoplay: true,
+    patternHint: null,
+  },
+
+  // Quiz session state
+  quiz: {
+    rounds: [],
+    index: 0,
+    score: 0,
+    answered: false,
+  },
+
+  // Persisted user progress (per target language)
+  progress: loadProgress(),
+};
+
+const el = {
+  brandHome: document.getElementById("brand-home"),
+  langPillBtn: document.getElementById("lang-pill-btn"),
+  langPillText: document.getElementById("lang-pill-text"),
+  langPopover: document.getElementById("lang-popover"),
+  targetSelect: document.getElementById("target-select"),
+  sourceChips: document.getElementById("source-chips"),
+  presetButtons: document.getElementById("preset-buttons"),
+  headerStreak: document.getElementById("header-streak"),
+  headerLearned: document.getElementById("header-learned"),
+  globalStatus: document.getElementById("global-status"),
+
+  // Views
+  views: {
+    today: document.getElementById("view-today"),
+    packs: document.getElementById("view-packs"),
+    quiz: document.getElementById("view-quiz"),
+    explorer: document.getElementById("view-explorer"),
+  },
+
+  // Today Hub
+  todayHub: document.getElementById("today-hub"),
+  todayGreeting: document.getElementById("today-greeting"),
+  todaySubtitle: document.getElementById("today-subtitle"),
+  todayDailyBadge: document.getElementById("today-daily-badge"),
+  todayHeroDesc: document.getElementById("today-hero-desc"),
+  todayPreviewWords: document.getElementById("today-preview-words"),
+  btnStartDaily: document.getElementById("btn-start-daily"),
+  todayTrickyHint: document.getElementById("today-tricky-hint"),
+  todayQuizDesc: document.getElementById("today-quiz-desc"),
+  btnTodayQuiz: document.getElementById("btn-today-quiz"),
+  todayPackTitle: document.getElementById("today-pack-title"),
+  todayPackDesc: document.getElementById("today-pack-desc"),
+  btnTodayPack: document.getElementById("btn-today-pack"),
+  btnTodayAllPacks: document.getElementById("btn-today-all-packs"),
+  headstartLabel: document.getElementById("headstart-label"),
+  headstartNumbers: document.getElementById("headstart-numbers"),
+  headstartBar: document.getElementById("headstart-bar"),
+  headstartLegend: document.getElementById("headstart-legend"),
+
+  // Flashcards
+  fcSession: document.getElementById("flashcard-session"),
+  btnFcBack: document.getElementById("btn-fc-back"),
+  fcDeckTitle: document.getElementById("fc-deck-title"),
+  fcCounter: document.getElementById("fc-counter"),
+  fcAutoplay: document.getElementById("fc-autoplay"),
+  fcProgressFill: document.getElementById("fc-progress-fill"),
+  fcStage: document.getElementById("fc-stage"),
+  fcCard: document.getElementById("fc-card"),
+  fcFreqBadge: document.getElementById("fc-freq-badge"),
+  btnFcAudio: document.getElementById("btn-fc-audio"),
+  btnFcSlow: document.getElementById("btn-fc-slow"),
+  fcTargetWord: document.getElementById("fc-target-word"),
+  fcFlipHint: document.getElementById("fc-flip-hint"),
+  fcBack: document.getElementById("fc-back"),
+  fcBridges: document.getElementById("fc-bridges"),
+  fcPatternTip: document.getElementById("fc-pattern-tip"),
+  fcRevealRow: document.getElementById("fc-reveal-row"),
+  btnFcReveal: document.getElementById("btn-fc-reveal"),
+  fcRateRow: document.getElementById("fc-rate-row"),
+  btnFcTricky: document.getElementById("btn-fc-tricky"),
+  btnFcGotit: document.getElementById("btn-fc-gotit"),
+  fcComplete: document.getElementById("fc-complete"),
+  fcCompleteTitle: document.getElementById("fc-complete-title"),
+  fcCompleteSub: document.getElementById("fc-complete-sub"),
+  btnFcToQuiz: document.getElementById("btn-fc-to-quiz"),
+  btnFcMore: document.getElementById("btn-fc-more"),
+  btnFcDone: document.getElementById("btn-fc-done"),
+
+  // Packs
+  packsSubtitle: document.getElementById("packs-subtitle"),
+  packsGrid: document.getElementById("packs-grid"),
+
+  // Quiz
+  quizCounter: document.getElementById("quiz-counter"),
+  quizScore: document.getElementById("quiz-score"),
+  quizBest: document.getElementById("quiz-best"),
+  quizProgressFill: document.getElementById("quiz-progress-fill"),
+  quizStage: document.getElementById("quiz-stage"),
+  quizPromptLabel: document.getElementById("quiz-prompt-label"),
+  btnQuizAudio: document.getElementById("btn-quiz-audio"),
+  btnQuizSlow: document.getElementById("btn-quiz-slow"),
+  quizTgtLang: document.getElementById("quiz-tgt-lang"),
+  quizTgtWord: document.getElementById("quiz-tgt-word"),
+  quizSrcLang: document.getElementById("quiz-src-lang"),
+  quizSrcWord: document.getElementById("quiz-src-word"),
+  quizFeedback: document.getElementById("quiz-feedback"),
+  quizFeedbackVerdict: document.getElementById("quiz-feedback-verdict"),
+  quizFeedbackDetail: document.getElementById("quiz-feedback-detail"),
+  quizFeedbackSuperpower: document.getElementById("quiz-feedback-superpower"),
+  quizChoiceRow: document.getElementById("quiz-choice-row"),
+  btnQuizTrue: document.getElementById("btn-quiz-true"),
+  btnQuizFalse: document.getElementById("btn-quiz-false"),
+  quizNextRow: document.getElementById("quiz-next-row"),
+  btnQuizNext: document.getElementById("btn-quiz-next"),
+  quizComplete: document.getElementById("quiz-complete"),
+  quizCompleteEmoji: document.getElementById("quiz-complete-emoji"),
+  quizCompleteTitle: document.getElementById("quiz-complete-title"),
+  quizCompleteSub: document.getElementById("quiz-complete-sub"),
+  btnQuizReplay: document.getElementById("btn-quiz-replay"),
+  btnQuizToToday: document.getElementById("btn-quiz-to-today"),
+
+  // Explorer
+  tabCognates: document.getElementById("tab-cognates"),
+  tabFF: document.getElementById("tab-ff"),
+  tabCountCognates: document.getElementById("tab-count-cognates"),
+  tabCountFF: document.getElementById("tab-count-ff"),
+  searchInput: document.getElementById("search-input"),
+  btnToggleAdvanced: document.getElementById("btn-toggle-advanced"),
+  advancedPanel: document.getElementById("advanced-panel"),
+  btnExportMenu: document.getElementById("btn-export-menu"),
+  exportMenu: document.getElementById("export-menu"),
+  btnExportCsv: document.getElementById("btn-export-csv"),
+  btnExportAnki: document.getElementById("btn-export-anki"),
+  explorerPackBanner: document.getElementById("explorer-pack-banner"),
+  explorerPackBannerText: document.getElementById("explorer-pack-banner-text"),
+  btnClearPackFilter: document.getElementById("btn-clear-pack-filter"),
+  explorerSimpleFilters: document.getElementById("explorer-simple-filters"),
+  tierSelect: document.getElementById("tier-select"),
+  hideExact: document.getElementById("hide-exact"),
+  hideLearned: document.getElementById("hide-learned"),
+  simSlider: document.getElementById("sim-slider"),
+  simValue: document.getElementById("sim-value"),
+  balanceSlider: document.getElementById("balance-slider"),
+  balanceLabel: document.getElementById("balance-label"),
+  showAdvancedCols: document.getElementById("show-advanced-cols"),
+  roiTipWeights: document.getElementById("roi-tip-weights"),
+  statusBanner: document.getElementById("status-banner"),
+  cognatesPanel: document.getElementById("cognates-panel"),
+  ffPanel: document.getElementById("ff-panel"),
+  cognatesTbody: document.getElementById("cognates-tbody"),
+  ffTbody: document.getElementById("ff-tbody"),
+  paginationInfo: document.getElementById("pagination-info"),
+  btnPrev: document.getElementById("btn-prev"),
+  btnNext: document.getElementById("btn-next"),
+};
+
+/* ==================== PERSISTENCE & HELPERS ==================== */
+function todayIso() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // Ignore storage errors
+  }
+  return {
+    prefs: { target: "fr", sources: ["es", "en"] },
+    streak: { count: 0, lastDate: null },
+    byTarget: {},
+  };
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.progress));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function getTargetProgress(tgt = state.target) {
+  if (!state.progress.byTarget[tgt]) {
+    state.progress.byTarget[tgt] = {
+      learned: [],
+      tricky: [],
+      todayDate: todayIso(),
+      todayCount: 0,
+      quizBest: 0,
+    };
+  }
+  const tp = state.progress.byTarget[tgt];
+  if (tp.todayDate !== todayIso()) {
+    tp.todayDate = todayIso();
+    tp.todayCount = 0;
+  }
+  return tp;
+}
+
+function recordStudyActivity(incrementToday = 0) {
+  const today = todayIso();
+  const tp = getTargetProgress();
+  tp.todayCount += incrementToday;
+
+  const st = state.progress.streak;
+  if (st.lastDate !== today) {
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    st.count = st.lastDate === yesterday ? st.count + 1 : 1;
+    st.lastDate = today;
+  }
+  saveProgress();
+  renderHeaderProgress();
+}
+
+function markWordLearned(word, isLearned = true) {
+  const tp = getTargetProgress();
+  const learnedSet = new Set(tp.learned);
+  const trickySet = new Set(tp.tricky);
+  if (isLearned) {
+    learnedSet.add(word);
+    trickySet.delete(word);
+  } else {
+    learnedSet.delete(word);
+  }
+  tp.learned = [...learnedSet];
+  tp.tricky = [...trickySet];
+  saveProgress();
+  renderHeaderProgress();
+}
+
+function markWordTricky(word) {
+  const tp = getTargetProgress();
+  const trickySet = new Set(tp.tricky);
+  const learnedSet = new Set(tp.learned);
+  trickySet.add(word);
+  learnedSet.delete(word);
+  tp.tricky = [...trickySet];
+  tp.learned = [...learnedSet];
+  saveProgress();
+  renderHeaderProgress();
+}
+
 function langInfo(code) {
   const fromManifest = state.manifest?.languages?.[code];
   if (fromManifest) {
-    return {
-      ...fromManifest,
-      flag: fromManifest.flag || DEFAULT_FLAGS[code] || "🌐",
-    };
+    return { ...fromManifest, flag: fromManifest.flag || DEFAULT_FLAGS[code] || "🌐" };
   }
   return {
     code,
@@ -92,6 +367,12 @@ function escapeHtml(str) {
     .replaceAll('"', "&quot;");
 }
 
+function freqLabel(rank) {
+  if (rank <= 500) return { text: "Everyday", cls: "everyday" };
+  if (rank <= 2000) return { text: "Common", cls: "common" };
+  return { text: "Useful", cls: "" };
+}
+
 function computeRoi(zipf, formSim, freqWeight) {
   const alpha = freqWeight;
   const beta = 1 - freqWeight;
@@ -100,11 +381,33 @@ function computeRoi(zipf, formSim, freqWeight) {
   return Math.pow(normZipf, alpha) * Math.pow(simClamped, beta);
 }
 
+function highlightSuffix(word, suffix) {
+  if (!suffix || !word.toLowerCase().endsWith(suffix.toLowerCase())) {
+    return escapeHtml(word);
+  }
+  const stem = word.slice(0, word.length - suffix.length);
+  const tail = word.slice(word.length - suffix.length);
+  return `${escapeHtml(stem)}<span class="diff-hl">${escapeHtml(tail)}</span>`;
+}
+
+/* ==================== WEB SPEECH API AUDIO ==================== */
+function speakWord(word, langCode = state.target, slow = false) {
+  if (!("speechSynthesis" in window) || !word) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(word);
+    utter.lang = SPEECH_LOCALES[langCode] || langCode;
+    utter.rate = slow ? 0.72 : 0.96;
+    window.speechSynthesis.speak(utter);
+  } catch {
+    // Gracefully ignore if browser blocks TTS
+  }
+}
+
+/* ==================== DATA LOADING & MERGING ==================== */
 function availableSourcesForTarget(target) {
   if (!state.manifest) return [];
-  return state.manifest.pairs
-    .filter((p) => p.target === target)
-    .map((p) => p.source);
+  return state.manifest.pairs.filter((p) => p.target === target).map((p) => p.source);
 }
 
 function availableTargets() {
@@ -114,13 +417,9 @@ function availableTargets() {
 
 async function fetchPair(src, tgt) {
   const key = `${src}-${tgt}`;
-  if (state.pairCache.has(key)) {
-    return state.pairCache.get(key);
-  }
+  if (state.pairCache.has(key)) return state.pairCache.get(key);
   const resp = await fetch(`data/${key}.json`);
-  if (!resp.ok) {
-    throw new Error(`Could not load dataset data/${key}.json (${resp.status})`);
-  }
+  if (!resp.ok) throw new Error(`Could not load data/${key}.json (${resp.status})`);
   const data = await resp.json();
   state.pairCache.set(key, data);
   return data;
@@ -168,8 +467,6 @@ function mergeDatasets(datasets) {
     entry.bridges.sort((a, b) => b.form_sim - a.form_sim || b.sem_sim - a.sem_sim);
   }
 
-  // Merge false friends across all selected source languages, annotating
-  // if the target word is actually a true friend in another selected language.
   const falseFriends = [];
   for (const data of datasets) {
     const src = data.meta.source;
@@ -185,14 +482,602 @@ function mergeDatasets(datasets) {
       });
     }
   }
-
   falseFriends.sort((a, b) => b.danger - a.danger || a.rank - b.rank);
 
   state.topN = topN || 5000;
   state.mergedCognates = [...cognateMap.values()];
   state.mergedFalseFriends = falseFriends;
+  buildPatternPacks();
 }
 
+/* ==================== COGNATE PATTERN PACKS ==================== */
+function buildPatternPacks() {
+  const packs = [];
+  for (const rule of PATTERN_RULES) {
+    if (rule.tgt !== state.target) continue;
+    if (!state.sources.includes(rule.src)) continue;
+
+    const matched = [];
+    for (const item of state.mergedCognates) {
+      if (STUDY_NOISE.has(item.tgt)) continue;
+      if (!item.tgt.endsWith(rule.tSuf) || item.tgt.length <= rule.tSuf.length + 2) continue;
+
+      const bridge = item.bridges.find(
+        (b) =>
+          b.lang === rule.src &&
+          !b.exact &&
+          b.form_sim >= 0.66 &&
+          b.src.endsWith(rule.sSuf) &&
+          b.src.length > rule.sSuf.length + 2
+      );
+      if (bridge) {
+        matched.push({ item, bridge });
+      }
+    }
+
+    if (matched.length >= 8) {
+      matched.sort((a, b) => a.item.rank - b.item.rank);
+      packs.push({
+        ...rule,
+        words: matched,
+      });
+    }
+  }
+
+  packs.sort((a, b) => b.words.length - a.words.length);
+  state.packs = packs;
+}
+
+/* ==================== NAVIGATION & HEADER ==================== */
+function setView(viewName) {
+  state.view = viewName;
+  for (const [key, section] of Object.entries(el.views)) {
+    section.classList.toggle("hidden", key !== viewName);
+  }
+  document.querySelectorAll(".nav-item, .mobile-nav-item").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.view === viewName);
+  });
+
+  // Close flashcard session when leaving Today
+  if (viewName !== "today" && state.fc.active) {
+    state.fc.active = false;
+    el.fcSession.classList.add("hidden");
+    el.todayHub.classList.remove("hidden");
+  }
+
+  if (viewName === "today") renderTodayHub();
+  else if (viewName === "packs") renderPacksView();
+  else if (viewName === "quiz") {
+    if (state.quiz.rounds.length === 0) startQuiz();
+  } else if (viewName === "explorer") {
+    applyFiltersAndSort();
+    renderExplorerTable();
+  }
+}
+
+function renderHeaderProgress() {
+  const tp = getTargetProgress();
+  el.headerStreak.textContent = `🔥 ${state.progress.streak.count}d`;
+  el.headerLearned.textContent = `✓ ${tp.learned.length} learned`;
+}
+
+function renderLanguageControls() {
+  const tgtInfo = langInfo(state.target);
+  const srcFlags = state.sources.map((s) => langInfo(s).flag).join(" + ") || "None";
+  el.langPillText.textContent = `${srcFlags} → ${tgtInfo.flag}`;
+
+  const targets = availableTargets();
+  el.targetSelect.innerHTML = targets
+    .map((code) => {
+      const info = langInfo(code);
+      return `<option value="${escapeHtml(code)}" ${code === state.target ? "selected" : ""}>${info.flag} ${escapeHtml(info.name)} (${escapeHtml(info.native_name)})</option>`;
+    })
+    .join("");
+
+  const sources = availableSourcesForTarget(state.target);
+  el.sourceChips.innerHTML = "";
+  for (const code of sources) {
+    const info = langInfo(code);
+    const active = state.sources.includes(code);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `lang-chip ${active ? "active" : ""}`;
+    btn.style.setProperty("--chip-color", info.color);
+    btn.innerHTML = `<span class="flag-icon">${info.flag}</span>${escapeHtml(info.name)}`;
+    btn.addEventListener("click", () => toggleSource(code));
+    el.sourceChips.appendChild(btn);
+  }
+
+  const tgtLabel = `${tgtInfo.flag} ${state.target.toUpperCase()}`;
+  const fmtSrc = (codes) => codes.map((c) => `${langInfo(c).flag}`).join("+");
+  const presets = [];
+  if (sources.includes("es")) presets.push({ label: `${fmtSrc(["es"])} → ${tgtLabel}`, sources: ["es"] });
+  if (sources.includes("en")) presets.push({ label: `${fmtSrc(["en"])} → ${tgtLabel}`, sources: ["en"] });
+  if (sources.includes("es") && sources.includes("en")) {
+    presets.push({ label: `${fmtSrc(["es", "en"])} → ${tgtLabel}`, sources: ["es", "en"] });
+  }
+  if (["es", "en", "it", "pt"].every((s) => sources.includes(s))) {
+    presets.push({ label: `${fmtSrc(["es", "en", "it", "pt"])} → ${tgtLabel}`, sources: ["es", "en", "it", "pt"] });
+  }
+  if (sources.length >= 4) {
+    presets.push({ label: `🌐 All ${sources.length} → ${tgtLabel}`, sources: [...sources] });
+  }
+
+  el.presetButtons.innerHTML = "";
+  const activeKey = [...state.sources].sort().join(",");
+  for (const preset of presets) {
+    const presetKey = [...preset.sources].sort().join(",");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `preset-btn ${activeKey === presetKey ? "active" : ""}`;
+    btn.textContent = preset.label;
+    btn.addEventListener("click", () => {
+      state.sources = [...preset.sources];
+      saveLanguagePrefs();
+      reloadData();
+    });
+    el.presetButtons.appendChild(btn);
+  }
+}
+
+function saveLanguagePrefs() {
+  state.progress.prefs = { target: state.target, sources: [...state.sources] };
+  saveProgress();
+}
+
+function toggleSource(code) {
+  if (state.sources.includes(code)) {
+    if (state.sources.length === 1) return; // keep at least 1 source selected
+    state.sources = state.sources.filter((s) => s !== code);
+  } else {
+    state.sources = [...state.sources, code];
+  }
+  saveLanguagePrefs();
+  reloadData();
+}
+
+/* ==================== TODAY HUB & DAILY 10 ENGINE ==================== */
+function pickDailyDeck(count = 10) {
+  const tp = getTargetProgress();
+  const learnedSet = new Set(tp.learned);
+  const trickySet = new Set(tp.tricky);
+
+  const candidates = state.mergedCognates
+    .filter(
+      (item) =>
+        !STUDY_NOISE.has(item.tgt) &&
+        !learnedSet.has(item.tgt) &&
+        !item.best.exact &&
+        item.best.form_sim >= 0.70
+    )
+    .map((item) => ({
+      ...item,
+      roi: computeRoi(item.zipf, item.best.form_sim, 0.55),
+      isTricky: trickySet.has(item.tgt),
+    }));
+
+  // Prioritize tricky words first, then highest ROI
+  candidates.sort((a, b) => {
+    if (a.isTricky !== b.isTricky) return a.isTricky ? -1 : 1;
+    return b.roi - a.roi || a.rank - b.rank;
+  });
+
+  return candidates.slice(0, count);
+}
+
+function renderTodayHub() {
+  const tgtInfo = langInfo(state.target);
+  const tp = getTargetProgress();
+  const deck = pickDailyDeck(10);
+
+  const hour = new Date().getHours();
+  const greet = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  el.todayGreeting.textContent = `${greet}! Ready for 2 minutes of ${tgtInfo.name}?`;
+  el.todaySubtitle.textContent = `Unlocking ${tgtInfo.flag} ${tgtInfo.name} using ${state.sources.map((s) => `${langInfo(s).flag} ${langInfo(s).name}`).join(" + ")}.`;
+
+  el.todayDailyBadge.textContent = `${Math.min(tp.todayCount, 10)} / 10 today`;
+  el.btnStartDaily.textContent = tp.todayCount >= 10 ? "▶ Practice 10 More Words" : "▶ Start Today's 10";
+
+  el.todayPreviewWords.innerHTML =
+    deck.length > 0
+      ? deck
+          .slice(0, 5)
+          .map((d) => `<span class="preview-chip">${escapeHtml(d.tgt)}</span>`)
+          .join("") +
+        (deck.length > 5 ? `<span class="preview-chip preview-chip-more">+${deck.length - 5} more</span>` : "")
+      : `<span class="muted">You've mastered all top near-cognates for these languages!</span>`;
+
+  el.todayTrickyHint.textContent =
+    tp.tricky.length > 0 ? `Includes ${Math.min(tp.tricky.length, 10)} tricky word(s) to review.` : "";
+
+  // Quiz card summary
+  el.todayQuizDesc.textContent = `10 fast rounds mixing real cognates and ${state.mergedFalseFriends.length} high-confidence ${tgtInfo.name} traps.`;
+
+  // Pattern of the Day card
+  if (state.packs.length > 0) {
+    const dayIdx = new Date().getDate() % state.packs.length;
+    const pack = state.packs[dayIdx];
+    const sInfo = langInfo(pack.src);
+    el.todayPackTitle.textContent = `${sInfo.flag} ${pack.label} (${tgtInfo.flag})`;
+    const ex = pack.words[0];
+    el.todayPackDesc.innerHTML = `Unlocks <strong>${pack.words.length}</strong> ${tgtInfo.name} words — e.g., ${highlightSuffix(ex.bridge.src, pack.sSuf)} → ${highlightSuffix(ex.item.tgt, pack.tSuf)}.`;
+    el.btnTodayPack.disabled = false;
+    el.btnTodayPack.onclick = () => startPackFlashcards(pack);
+  } else {
+    el.todayPackTitle.textContent = "Browse Pattern Packs";
+    el.todayPackDesc.textContent = "Discover recurring spelling shortcuts across your languages.";
+    el.btnTodayPack.disabled = true;
+  }
+
+  // Head Start coverage bar
+  const unlocked = state.mergedCognates.filter((c) => c.best.form_sim >= 0.70);
+  const pct = state.topN > 0 ? ((100 * unlocked.length) / state.topN).toFixed(1) : "0.0";
+  el.headstartLabel.textContent = `Your ${tgtInfo.flag} ${tgtInfo.name} Head Start`;
+  el.headstartNumbers.textContent = `${unlocked.length.toLocaleString()} / ${state.topN.toLocaleString()} words (${pct}%) · ${tp.learned.length} mastered`;
+
+  const counts = new Map(state.sources.map((s) => [s, 0]));
+  for (const item of unlocked) {
+    counts.set(item.best.lang, (counts.get(item.best.lang) || 0) + 1);
+  }
+  el.headstartBar.innerHTML = "";
+  el.headstartLegend.innerHTML = "";
+  for (const s of state.sources) {
+    const count = counts.get(s) || 0;
+    const share = unlocked.length > 0 ? (100 * count) / unlocked.length : 0;
+    const info = langInfo(s);
+
+    const seg = document.createElement("div");
+    seg.className = "stacked-segment";
+    seg.style.width = `${share}%`;
+    seg.style.background = info.color;
+    el.headstartBar.appendChild(seg);
+
+    const leg = document.createElement("span");
+    leg.className = "legend-item";
+    leg.innerHTML = `<span class="legend-dot" style="background:${info.color}"></span>${info.flag} <strong>${info.code.toUpperCase()}</strong> ${count.toLocaleString()} (${share.toFixed(0)}%)`;
+    el.headstartLegend.appendChild(leg);
+  }
+}
+
+/* ==================== FLASHCARD ENGINE ==================== */
+function startFlashcardSession(deck, title = "Daily 10", patternHint = null) {
+  if (!deck || deck.length === 0) return;
+  setView("today");
+  state.fc = {
+    active: true,
+    title,
+    deck,
+    index: 0,
+    flipped: false,
+    gotItCount: 0,
+    autoplay: el.fcAutoplay.checked,
+    patternHint,
+  };
+  el.todayHub.classList.add("hidden");
+  el.fcSession.classList.remove("hidden");
+  el.fcStage.classList.remove("hidden");
+  el.fcComplete.classList.add("hidden");
+  renderFlashcard();
+}
+
+function startPackFlashcards(pack) {
+  const tp = getTargetProgress();
+  const learnedSet = new Set(tp.learned);
+  const unseen = pack.words.filter((w) => !learnedSet.has(w.item.tgt)).map((w) => w.item);
+  const pool = unseen.length > 0 ? unseen : pack.words.map((w) => w.item);
+  const sInfo = langInfo(pack.src);
+  startFlashcardSession(
+    pool.slice(0, 10),
+    `Pack: ${sInfo.flag} ${pack.label}`,
+    pack
+  );
+}
+
+function renderFlashcard() {
+  const { deck, index, flipped, title, patternHint } = state.fc;
+  if (index >= deck.length) {
+    showFlashcardComplete();
+    return;
+  }
+
+  const card = deck[index];
+  el.fcDeckTitle.textContent = title;
+  el.fcCounter.textContent = `${index + 1} / ${deck.length}`;
+  el.fcProgressFill.style.width = `${Math.round(((index + 1) / deck.length) * 100)}%`;
+
+  const freq = freqLabel(card.rank);
+  el.fcFreqBadge.textContent = `${freq.text} · #${card.rank}`;
+  el.fcFreqBadge.className = `freq-tag ${freq.cls}`;
+
+  el.fcTargetWord.innerHTML =
+    patternHint && flipped
+      ? highlightSuffix(card.tgt, patternHint.tSuf)
+      : escapeHtml(card.tgt);
+
+  el.fcFlipHint.classList.toggle("hidden", flipped);
+  el.fcBack.classList.toggle("hidden", !flipped);
+  el.fcRevealRow.classList.toggle("hidden", flipped);
+  el.fcRateRow.classList.toggle("hidden", !flipped);
+
+  if (flipped) {
+    el.fcBridges.innerHTML = card.bridges
+      .map((b, idx) => {
+        const info = langInfo(b.lang);
+        const cls = idx === 0 ? "bridge-pill primary" : "bridge-pill";
+        const wordHtml =
+          patternHint && b.lang === patternHint.src
+            ? highlightSuffix(b.src, patternHint.sSuf)
+            : escapeHtml(b.src);
+        return `<span class="${cls}" style="--lang-color:${info.color}">
+          <span class="flag-icon">${info.flag}</span>
+          <span class="lang-code">${escapeHtml(b.lang)}</span>
+          <span>${wordHtml}</span>
+        </span>`;
+      })
+      .join("");
+
+    if (patternHint) {
+      el.fcPatternTip.textContent = `💡 Pattern shortcut: ${langInfo(patternHint.src).flag} ${patternHint.label} ${langInfo(state.target).flag}`;
+      el.fcPatternTip.classList.remove("hidden");
+    } else {
+      el.fcPatternTip.classList.add("hidden");
+    }
+  }
+}
+
+function flipFlashcard() {
+  if (!state.fc.active || state.fc.flipped) return;
+  state.fc.flipped = true;
+  renderFlashcard();
+  if (el.fcAutoplay.checked) {
+    const card = state.fc.deck[state.fc.index];
+    if (card) speakWord(card.tgt, state.target, false);
+  }
+}
+
+function rateFlashcard(gotIt) {
+  if (!state.fc.active) return;
+  const card = state.fc.deck[state.fc.index];
+  if (!card) return;
+
+  if (gotIt) {
+    state.fc.gotItCount += 1;
+    markWordLearned(card.tgt, true);
+  } else {
+    markWordTricky(card.tgt);
+  }
+  recordStudyActivity(1);
+
+  state.fc.index += 1;
+  state.fc.flipped = false;
+  renderFlashcard();
+}
+
+function showFlashcardComplete() {
+  el.fcStage.classList.add("hidden");
+  el.fcComplete.classList.remove("hidden");
+  el.fcCompleteTitle.textContent = `${state.fc.deck.length} / ${state.fc.deck.length} Done!`;
+  el.fcCompleteSub.textContent = `You marked ${state.fc.gotItCount} as learned · 🔥 ${state.progress.streak.count}-day streak.`;
+}
+
+/* ==================== PACKS VIEW ==================== */
+function renderPacksView() {
+  const tgtInfo = langInfo(state.target);
+  const tp = getTargetProgress();
+  const learnedSet = new Set(tp.learned);
+
+  el.packsSubtitle.textContent = `Learn 1 spelling rule → unlock dozens of ${tgtInfo.flag} ${tgtInfo.name} words at once.`;
+
+  if (state.packs.length === 0) {
+    el.packsGrid.innerHTML = `<div class="card status-banner">No suffix pattern packs detected for this language combination yet—try selecting Spanish, English, Italian, Portuguese, or German as a source language!</div>`;
+    return;
+  }
+
+  el.packsGrid.innerHTML = "";
+  for (const pack of state.packs) {
+    const sInfo = langInfo(pack.src);
+    const learnedInPack = pack.words.filter((w) => learnedSet.has(w.item.tgt)).length;
+    const examples = pack.words.slice(0, 3);
+
+    const card = document.createElement("div");
+    card.className = "card pack-card";
+    card.innerHTML = `
+      <div>
+        <div class="pack-header">
+          <span class="pack-rule">${sInfo.flag} ${escapeHtml(pack.label)} ${tgtInfo.flag}</span>
+          <span class="pack-count">${pack.words.length} words</span>
+        </div>
+        <div class="pack-meta">${learnedInPack} / ${pack.words.length} learned</div>
+        <div class="pack-examples">
+          ${examples
+            .map(
+              (ex) => `<div class="pack-ex-row">
+                <span>${highlightSuffix(ex.bridge.src, pack.sSuf)}</span>
+                <span class="muted">→</span>
+                <span><strong>${highlightSuffix(ex.item.tgt, pack.tSuf)}</strong></span>
+              </div>`
+            )
+            .join("")}
+        </div>
+      </div>
+      <div class="pack-actions">
+        <button type="button" class="btn btn-primary btn-sm btn-pack-practice">▶ Practice 10</button>
+        <button type="button" class="btn btn-secondary btn-sm btn-pack-browse">Browse all</button>
+      </div>
+    `;
+
+    card.querySelector(".btn-pack-practice").addEventListener("click", () => startPackFlashcards(pack));
+    card.querySelector(".btn-pack-browse").addEventListener("click", () => {
+      state.activePackFilter = {
+        id: pack.id,
+        title: `${sInfo.flag} ${pack.label} ${tgtInfo.flag} (${pack.words.length} words)`,
+        words: new Set(pack.words.map((w) => w.item.tgt)),
+      };
+      state.explorerTab = "cognates";
+      setView("explorer");
+    });
+
+    el.packsGrid.appendChild(card);
+  }
+}
+
+/* ==================== QUIZ: TRUE OR FALSE FRIEND ==================== */
+function shuffle(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function startQuiz() {
+  const falsePool = shuffle(
+    state.mergedFalseFriends.filter((ff) => !STUDY_NOISE.has(ff.tgt)).slice(0, 60)
+  ).slice(0, 5);
+
+  const truePool = shuffle(
+    state.mergedCognates
+      .filter(
+        (c) =>
+          !STUDY_NOISE.has(c.tgt) &&
+          !c.best.exact &&
+          c.best.form_sim >= 0.72 &&
+          c.rank <= 2500
+      )
+      .slice(0, 120)
+  ).slice(0, 5);
+
+  const rounds = shuffle([
+    ...falsePool.map((ff) => ({
+      isTrueFriend: false,
+      tgt: ff.tgt,
+      src: ff.lookalike_src,
+      srcLang: ff.source_lang,
+      actualMeaning: ff.actual_src.join(", "),
+      superpower: ff.true_friend_bridges?.[0] || null,
+    })),
+    ...truePool.map((c) => ({
+      isTrueFriend: true,
+      tgt: c.tgt,
+      src: c.best.src,
+      srcLang: c.best.lang,
+      actualMeaning: c.bridges.map((b) => `${langInfo(b.lang).flag} ${b.src}`).join(" · "),
+      superpower: null,
+    })),
+  ]);
+
+  state.quiz = {
+    rounds,
+    index: 0,
+    score: 0,
+    answered: false,
+  };
+
+  el.quizStage.classList.remove("hidden");
+  el.quizComplete.classList.add("hidden");
+  renderQuizRound();
+}
+
+function renderQuizRound() {
+  const { rounds, index, score } = state.quiz;
+  const tp = getTargetProgress();
+  el.quizScore.textContent = String(score);
+  el.quizBest.textContent = String(tp.quizBest || 0);
+
+  if (rounds.length === 0) {
+    el.quizTgtWord.textContent = "—";
+    el.quizSrcWord.textContent = "—";
+    return;
+  }
+
+  if (index >= rounds.length) {
+    showQuizComplete();
+    return;
+  }
+
+  const r = rounds[index];
+  const tgtInfo = langInfo(state.target);
+  const srcInfo = langInfo(r.srcLang);
+
+  el.quizCounter.textContent = `Round ${index + 1} / ${rounds.length}`;
+  el.quizProgressFill.style.width = `${Math.round(((index + 1) / rounds.length) * 100)}%`;
+  el.quizPromptLabel.textContent = `Does this ${tgtInfo.name} word mean what it looks like in ${srcInfo.name}?`;
+
+  el.quizTgtLang.textContent = `${tgtInfo.flag} ${tgtInfo.name}`;
+  el.quizTgtWord.textContent = r.tgt;
+  el.quizSrcLang.textContent = `${srcInfo.flag} ${srcInfo.name}`;
+  el.quizSrcWord.textContent = r.src;
+
+  el.quizFeedback.classList.add("hidden");
+  el.quizChoiceRow.classList.remove("hidden");
+  el.quizNextRow.classList.add("hidden");
+}
+
+function answerQuiz(userGuessedTrue) {
+  if (state.quiz.answered) return;
+  const r = state.quiz.rounds[state.quiz.index];
+  if (!r) return;
+
+  state.quiz.answered = true;
+  const isCorrect = userGuessedTrue === r.isTrueFriend;
+  if (isCorrect) state.quiz.score += 1;
+
+  const tgtInfo = langInfo(state.target);
+  const srcInfo = langInfo(r.srcLang);
+
+  el.quizScore.textContent = String(state.quiz.score);
+  el.quizFeedback.className = `quiz-feedback ${isCorrect ? "correct" : "wrong"}`;
+  el.quizFeedback.classList.remove("hidden");
+
+  if (r.isTrueFriend) {
+    el.quizFeedbackVerdict.textContent = isCorrect
+      ? "✅ Spot on! It's a True Friend."
+      : "❌ Actually, it's a True Friend!";
+    el.quizFeedbackDetail.innerHTML = `${tgtInfo.flag} <strong>${escapeHtml(r.tgt)}</strong> means <strong>${escapeHtml(r.src)}</strong> (${r.actualMeaning}).`;
+    el.quizFeedbackSuperpower.classList.add("hidden");
+  } else {
+    el.quizFeedbackVerdict.textContent = isCorrect
+      ? "✅ Nice catch! It's a False Friend."
+      : "⚠️ Watch out — it's a False Friend!";
+    el.quizFeedbackDetail.innerHTML = `${tgtInfo.flag} <strong>${escapeHtml(r.tgt)}</strong> ≠ ${srcInfo.flag} <em>${escapeHtml(r.src)}</em>. Actually means: <strong>${escapeHtml(r.actualMeaning)}</strong>.`;
+
+    if (r.superpower) {
+      const spInfo = langInfo(r.superpower.lang);
+      el.quizFeedbackSuperpower.textContent = `⚡ ${spInfo.flag} ${spInfo.name} saves you here! True friend: "${r.superpower.src}"`;
+      el.quizFeedbackSuperpower.classList.remove("hidden");
+    } else {
+      el.quizFeedbackSuperpower.classList.add("hidden");
+    }
+  }
+
+  el.quizChoiceRow.classList.add("hidden");
+  el.quizNextRow.classList.remove("hidden");
+  speakWord(r.tgt, state.target, false);
+}
+
+function nextQuizRound() {
+  state.quiz.index += 1;
+  state.quiz.answered = false;
+  renderQuizRound();
+}
+
+function showQuizComplete() {
+  const { score, rounds } = state.quiz;
+  const tp = getTargetProgress();
+  if (score > (tp.quizBest || 0)) {
+    tp.quizBest = score;
+  }
+  recordStudyActivity(0);
+
+  el.quizStage.classList.add("hidden");
+  el.quizComplete.classList.remove("hidden");
+  el.quizCompleteEmoji.textContent = score >= 8 ? "🏆" : score >= 5 ? "👏" : "💪";
+  el.quizCompleteTitle.textContent = `You scored ${score} / ${rounds.length}!`;
+  el.quizCompleteSub.textContent = `Personal best: ${tp.quizBest} / ${rounds.length} · 🔥 ${state.progress.streak.count}-day streak.`;
+}
+
+/* ==================== EXPLORER VIEW ==================== */
 function sortCognatesList(list) {
   const { key, dir } = state.sortCognates;
   const mult = dir === "asc" ? 1 : -1;
@@ -219,7 +1104,6 @@ function sortFalseFriendsList(list) {
     else if (key === "actual_src") cmp = (a.actual_src[0] || "").localeCompare(b.actual_src[0] || "");
     else if (key === "form_sim") cmp = a.form_sim - b.form_sim;
     else {
-      // Sort by true-friend note presence first, then danger score
       const tfDiff = (a.true_friend_bridges.length > 0 ? 1 : 0) - (b.true_friend_bridges.length > 0 ? 1 : 0);
       cmp = tfDiff !== 0 ? tfDiff : a.danger - b.danger;
     }
@@ -235,21 +1119,21 @@ function updateSortIndicators() {
     const isActive = activeSort.key === key;
     btn.classList.toggle("active", isActive);
     const arrow = btn.querySelector(".sort-arrow");
-    if (arrow) {
-      arrow.textContent = isActive ? (activeSort.dir === "asc" ? "▲" : "▼") : "⇅";
-    }
+    if (arrow) arrow.textContent = isActive ? (activeSort.dir === "asc" ? "▲" : "▼") : "⇅";
   });
 }
 
 function applyFiltersAndSort() {
   const q = state.search.trim().toLowerCase();
+  const learnedSet = new Set(getTargetProgress().learned);
 
-  // Filter & rank cognates
   const cognates = [];
   for (const item of state.mergedCognates) {
     if (item.rank > state.tier) continue;
     if (item.best.form_sim < state.minSim) continue;
     if (state.hideExact && item.best.exact) continue;
+    if (state.hideLearned && learnedSet.has(item.tgt)) continue;
+    if (state.activePackFilter && !state.activePackFilter.words.has(item.tgt)) continue;
 
     if (q) {
       const inTgt = item.tgt.toLowerCase().includes(q);
@@ -260,11 +1144,9 @@ function applyFiltersAndSort() {
     const roi = computeRoi(item.zipf, item.best.form_sim, state.freqWeight);
     cognates.push({ ...item, roi });
   }
-
   sortCognatesList(cognates);
   state.filteredCognates = cognates;
 
-  // Filter & sort false friends
   const ffs = state.mergedFalseFriends.filter((ff) => {
     if (!q) return true;
     return (
@@ -279,81 +1161,55 @@ function applyFiltersAndSort() {
   updateSortIndicators();
 }
 
-function renderStats() {
-  const tierCap = Math.min(state.tier, state.topN);
-  const unlockedCount = state.filteredCognates.length;
-  const pct = tierCap > 0 ? ((100 * unlockedCount) / tierCap).toFixed(1) : "0.0";
-
-  el.statUnlocked.textContent = `${unlockedCount.toLocaleString()} / ${tierCap.toLocaleString()}`;
-  el.statUnlockedSub.textContent = `${pct}% of top ${tierCap.toLocaleString()} words at ≥ ${Math.round(state.minSim * 100)}% similarity`;
-
-  // Per-source primary unlock breakdown
-  const counts = new Map();
-  for (const s of state.sources) counts.set(s, 0);
-  for (const item of state.filteredCognates) {
-    const lang = item.best.lang;
-    counts.set(lang, (counts.get(lang) || 0) + 1);
-  }
-
-  el.statBreakdownBar.innerHTML = "";
-  el.statBreakdownLegend.innerHTML = "";
-
-  for (const s of state.sources) {
-    const count = counts.get(s) || 0;
-    const share = unlockedCount > 0 ? (100 * count) / unlockedCount : 0;
-    const info = langInfo(s);
-
-    const seg = document.createElement("div");
-    seg.className = "stacked-segment";
-    seg.style.width = `${share}%`;
-    seg.style.background = info.color;
-    seg.title = `${info.name}: ${count} words (${share.toFixed(1)}%)`;
-    el.statBreakdownBar.appendChild(seg);
-
-    const item = document.createElement("span");
-    item.className = "legend-item";
-    item.innerHTML = `<span class="legend-dot" style="background:${info.color}"></span><span class="flag-icon">${info.flag}</span><strong>${escapeHtml(info.code.toUpperCase())}</strong> ${count.toLocaleString()} (${share.toFixed(0)}%)`;
-    el.statBreakdownLegend.appendChild(item);
-  }
-
-  el.statFF.textContent = state.filteredFalseFriends.length.toLocaleString();
-  el.statFFSub.textContent = `Across ${state.sources.map((s) => `${langInfo(s).flag} ${s.toUpperCase()}`).join(" + ") || "—"}`;
+function renderExplorerTable() {
+  const isCog = state.explorerTab === "cognates";
+  el.tabCognates.classList.toggle("active", isCog);
+  el.tabFF.classList.toggle("active", !isCog);
+  el.cognatesPanel.classList.toggle("hidden", !isCog);
+  el.ffPanel.classList.toggle("hidden", isCog);
+  el.explorerSimpleFilters.classList.toggle("hidden", !isCog);
 
   el.tabCountCognates.textContent = state.filteredCognates.length.toLocaleString();
   el.tabCountFF.textContent = state.filteredFalseFriends.length.toLocaleString();
-}
 
-function renderTable() {
-  const isCog = state.activeTab === "cognates";
-  el.cognatesPanel.classList.toggle("hidden", !isCog);
-  el.ffPanel.classList.toggle("hidden", isCog);
-  el.cognateFilters.classList.toggle("hidden", !isCog);
+  // Pack filter banner
+  if (state.activePackFilter && isCog) {
+    el.explorerPackBannerText.textContent = `Filtered by pattern pack: ${state.activePackFilter.title}`;
+    el.explorerPackBanner.classList.remove("hidden");
+  } else {
+    el.explorerPackBanner.classList.add("hidden");
+  }
+
+  // Toggle advanced columns visibility
+  document.querySelectorAll(".adv-col").forEach((col) => {
+    col.classList.toggle("hidden", !state.showAdvancedCols);
+  });
 
   const list = isCog ? state.filteredCognates : state.filteredFalseFriends;
   const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   state.page = Math.min(state.page, totalPages);
-
   const start = (state.page - 1) * PAGE_SIZE;
   const slice = list.slice(start, start + PAGE_SIZE);
 
-  if (state.sources.length === 0) {
-    el.statusBanner.textContent = "Select at least one source language above to explore cognates.";
-    el.statusBanner.classList.remove("hidden");
-  } else if (list.length === 0) {
-    el.statusBanner.textContent = "No words match your current filters. Try lowering the similarity threshold or clearing the search.";
+  if (list.length === 0) {
+    el.statusBanner.textContent = "No words match your current filters.";
     el.statusBanner.classList.remove("hidden");
   } else {
     el.statusBanner.classList.add("hidden");
   }
 
+  const learnedSet = new Set(getTargetProgress().learned);
+
   if (isCog) {
     el.cognatesTbody.innerHTML = slice
       .map((item) => {
+        const freq = freqLabel(item.rank);
+        const isLearned = learnedSet.has(item.tgt);
         const bridgesHtml = item.bridges
           .map((b, idx) => {
             const info = langInfo(b.lang);
             const cls = idx === 0 ? "bridge-pill primary" : "bridge-pill";
-            return `<span class="${cls}" style="--lang-color:${info.color}" title="${escapeHtml(info.name)} • form ${Math.round(b.form_sim * 100)}% • semantic ${Math.round(b.sem_sim * 100)}%">
+            return `<span class="${cls}" style="--lang-color:${info.color}" title="${escapeHtml(info.name)} • form ${Math.round(b.form_sim * 100)}%">
               <span class="flag-icon">${info.flag}</span>
               <span class="lang-code">${escapeHtml(b.lang)}</span>
               <span>${escapeHtml(b.src)}</span>
@@ -364,10 +1220,14 @@ function renderTable() {
         const exactTag = item.best.exact ? `<span class="exact-tag">Exact</span>` : "";
         const simPct = Math.round(item.best.form_sim * 100);
         const semPct = Math.round(item.best.sem_sim * 100);
+        const advCls = state.showAdvancedCols ? "adv-col" : "adv-col hidden";
 
         return `<tr>
-          <td><span class="rank-pill" title="Zipf frequency: ${item.zipf}">#${item.rank}</span></td>
-          <td><span class="target-word">${escapeHtml(item.tgt)}</span>${exactTag}</td>
+          <td><span class="freq-tag ${freq.cls}" title="Rank #${item.rank} · Zipf ${item.zipf}">${freq.text}</span></td>
+          <td>
+            <button type="button" class="audio-btn audio-btn-mini" data-speak="${escapeHtml(item.tgt)}" title="Listen">🔊</button>
+            <span class="target-word">${escapeHtml(item.tgt)}</span>${exactTag}
+          </td>
           <td><div class="bridge-list">${bridgesHtml}</div></td>
           <td>
             <div class="sim-cell">
@@ -375,14 +1235,20 @@ function renderTable() {
               <span class="mono">${simPct}%</span>
             </div>
           </td>
-          <td class="mono muted">${semPct}%</td>
-          <td class="mono"><strong>${item.roi.toFixed(2)}</strong></td>
+          <td class="mono muted ${advCls}">${semPct}%</td>
+          <td class="mono ${advCls}"><strong>${item.roi.toFixed(2)}</strong></td>
+          <td>
+            <button type="button" class="learned-toggle ${isLearned ? "is-learned" : ""}" data-toggle-learned="${escapeHtml(item.tgt)}" title="${isLearned ? "Marked learned" : "Mark as learned"}">
+              ${isLearned ? "✓" : "○"}
+            </button>
+          </td>
         </tr>`;
       })
       .join("");
   } else {
     el.ffTbody.innerHTML = slice
       .map((ff) => {
+        const freq = freqLabel(ff.rank);
         const info = langInfo(ff.source_lang);
         const simPct = Math.round(ff.form_sim * 100);
         const noteHtml =
@@ -390,14 +1256,17 @@ function renderTable() {
             ? ff.true_friend_bridges
                 .map((b) => {
                   const bInfo = langInfo(b.lang);
-                  return `<span class="true-friend-note">✓ True friend in ${bInfo.flag} ${escapeHtml(b.lang.toUpperCase())}: ${escapeHtml(b.src)}</span>`;
+                  return `<span class="true-friend-note">⚡ ${bInfo.flag} saves you: ${escapeHtml(b.src)}</span>`;
                 })
                 .join(" ")
-            : `<span class="muted">Divergent meaning (${Math.round(ff.sem_sim * 100)}% sem)</span>`;
+            : `<span class="muted">Different meaning</span>`;
 
         return `<tr>
-          <td><span class="rank-pill" title="Zipf frequency: ${ff.zipf}">#${ff.rank}</span></td>
-          <td><span class="target-word">${escapeHtml(ff.tgt)}</span></td>
+          <td><span class="freq-tag ${freq.cls}" title="Rank #${ff.rank}">${freq.text}</span></td>
+          <td>
+            <button type="button" class="audio-btn audio-btn-mini" data-speak="${escapeHtml(ff.tgt)}" title="Listen">🔊</button>
+            <span class="target-word">${escapeHtml(ff.tgt)}</span>
+          </td>
           <td>
             <span class="bridge-pill primary" style="--lang-color:${info.color}">
               <span class="flag-icon">${info.flag}</span>
@@ -420,119 +1289,13 @@ function renderTable() {
 
   el.paginationInfo.textContent =
     list.length > 0
-      ? `Showing ${start + 1}–${Math.min(start + PAGE_SIZE, list.length)} of ${list.length.toLocaleString()} results (Page ${state.page} of ${totalPages})`
+      ? `Showing ${start + 1}–${Math.min(start + PAGE_SIZE, list.length)} of ${list.length.toLocaleString()} (Page ${state.page} of ${totalPages})`
       : "0 results";
   el.btnPrev.disabled = state.page <= 1;
   el.btnNext.disabled = state.page >= totalPages;
 }
 
-function renderLanguageControls() {
-  const targets = availableTargets();
-  el.targetSelect.innerHTML = targets
-    .map((code) => {
-      const info = langInfo(code);
-      return `<option value="${escapeHtml(code)}" ${code === state.target ? "selected" : ""}>${info.flag} ${escapeHtml(info.name)} (${escapeHtml(info.native_name)})</option>`;
-    })
-    .join("");
-
-  const sources = availableSourcesForTarget(state.target);
-  el.sourceChips.innerHTML = "";
-  for (const code of sources) {
-    const info = langInfo(code);
-    const active = state.sources.includes(code);
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = `lang-chip ${active ? "active" : ""}`;
-    btn.style.setProperty("--chip-color", info.color);
-    btn.innerHTML = `<span class="flag-icon">${info.flag}</span>${escapeHtml(info.name)} (${escapeHtml(code.toUpperCase())})`;
-    btn.addEventListener("click", () => toggleSource(code));
-    el.sourceChips.appendChild(btn);
-  }
-
-  // Presets relevant to the current target language
-  const tgtFlag = langInfo(state.target).flag;
-  const tgtLabel = `${tgtFlag} ${state.target.toUpperCase()}`;
-  const fmtSrc = (codes) => codes.map((c) => `${langInfo(c).flag} ${c.toUpperCase()}`).join(" + ");
-
-  const presets = [];
-  if (sources.includes("es")) presets.push({ label: `${fmtSrc(["es"])} → ${tgtLabel}`, sources: ["es"] });
-  if (sources.includes("en")) presets.push({ label: `${fmtSrc(["en"])} → ${tgtLabel}`, sources: ["en"] });
-  if (sources.includes("nl")) presets.push({ label: `${fmtSrc(["nl"])} → ${tgtLabel}`, sources: ["nl"] });
-  if (sources.includes("es") && sources.includes("en")) {
-    presets.push({ label: `${fmtSrc(["es", "en"])} → ${tgtLabel}`, sources: ["es", "en"] });
-  }
-  if (["es", "en", "fr"].every((s) => sources.includes(s))) {
-    presets.push({ label: `${fmtSrc(["es", "en", "fr"])} → ${tgtLabel}`, sources: ["es", "en", "fr"] });
-  }
-  if (["es", "en", "it", "pt"].every((s) => sources.includes(s))) {
-    presets.push({ label: `${fmtSrc(["es", "en", "it", "pt"])} → ${tgtLabel}`, sources: ["es", "en", "it", "pt"] });
-  }
-  if (sources.length >= 4) {
-    presets.push({ label: `🌐 All ${sources.length} → ${tgtLabel}`, sources: [...sources] });
-  }
-
-  el.presetButtons.innerHTML = "";
-  const activeKey = [...state.sources].sort().join(",");
-  for (const preset of presets) {
-    const presetKey = [...preset.sources].sort().join(",");
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = `preset-btn ${activeKey === presetKey ? "active" : ""}`;
-    btn.textContent = preset.label;
-    btn.addEventListener("click", () => {
-      state.sources = [...preset.sources];
-      reloadData();
-    });
-    el.presetButtons.appendChild(btn);
-  }
-}
-
-function toggleSource(code) {
-  if (state.sources.includes(code)) {
-    state.sources = state.sources.filter((s) => s !== code);
-  } else {
-    state.sources = [...state.sources, code];
-  }
-  reloadData();
-}
-
-async function reloadData() {
-  renderLanguageControls();
-  if (state.sources.length === 0) {
-    state.mergedCognates = [];
-    state.mergedFalseFriends = [];
-    applyFiltersAndSort();
-    renderStats();
-    renderTable();
-    return;
-  }
-
-  el.statusBanner.textContent = "Loading language datasets...";
-  el.statusBanner.classList.remove("hidden");
-
-  try {
-    const datasets = await Promise.all(state.sources.map((s) => fetchPair(s, state.target)));
-    mergeDatasets(datasets);
-    applyFiltersAndSort();
-    renderStats();
-    renderTable();
-  } catch (err) {
-    el.statusBanner.textContent = `Error loading data: ${err.message}`;
-    el.statusBanner.classList.remove("hidden");
-  }
-}
-
-function updateBalanceLabel() {
-  const f = Math.round(state.freqWeight * 100);
-  const s = 100 - f;
-  if (f === 50) el.balanceLabel.textContent = "Balanced (50/50)";
-  else if (f > 50) el.balanceLabel.textContent = `Frequency (${f}/${s})`;
-  else el.balanceLabel.textContent = `Similarity (${s}/${f})`;
-  if (el.roiTipWeights) {
-    el.roiTipWeights.textContent = `Current: ${f}% Frequency (α=${state.freqWeight.toFixed(1)}) · ${s}% Similarity`;
-  }
-}
-
+/* ==================== EXPORTS ==================== */
 function downloadFile(filename, content, mimeType) {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
@@ -552,31 +1315,20 @@ function csvEscape(val) {
 
 function exportCsv() {
   const srcTag = state.sources.join("_") || "none";
-  if (state.activeTab === "cognates") {
+  if (state.explorerTab === "cognates") {
     const header = ["rank", "target_word", "best_source_lang", "best_source_word", "all_bridges", "form_sim", "sem_sim", "zipf", "roi"];
     const rows = state.filteredCognates.map((item) => [
-      item.rank,
-      item.tgt,
-      item.best.lang,
-      item.best.src,
+      item.rank, item.tgt, item.best.lang, item.best.src,
       item.bridges.map((b) => `${b.lang}:${b.src}`).join(" | "),
-      item.best.form_sim,
-      item.best.sem_sim,
-      item.zipf,
-      item.roi.toFixed(4),
+      item.best.form_sim, item.best.sem_sim, item.zipf, item.roi.toFixed(4),
     ]);
     const csv = [header, ...rows].map((r) => r.map(csvEscape).join(",")).join("\n");
     downloadFile(`vocabup_${srcTag}_to_${state.target}_cognates.csv`, csv, "text/csv;charset=utf-8");
   } else {
     const header = ["rank", "target_word", "trap_lang", "lookalike_word", "actual_meaning", "form_sim", "sem_sim"];
     const rows = state.filteredFalseFriends.map((ff) => [
-      ff.rank,
-      ff.tgt,
-      ff.source_lang,
-      ff.lookalike_src,
-      ff.actual_src.join("; "),
-      ff.form_sim,
-      ff.sem_sim,
+      ff.rank, ff.tgt, ff.source_lang, ff.lookalike_src,
+      ff.actual_src.join("; "), ff.form_sim, ff.sem_sim,
     ]);
     const csv = [header, ...rows].map((r) => r.map(csvEscape).join(",")).join("\n");
     downloadFile(`vocabup_${srcTag}_to_${state.target}_false_friends.csv`, csv, "text/csv;charset=utf-8");
@@ -585,139 +1337,325 @@ function exportCsv() {
 
 function exportAnkiTsv() {
   const srcTag = state.sources.join("_") || "none";
-  if (state.activeTab === "cognates") {
+  if (state.explorerTab === "cognates") {
     const lines = state.filteredCognates.map((item) => {
-      const front = item.tgt;
       const bridges = item.bridges.map((b) => `[${b.lang.toUpperCase()}] ${b.src}`).join(" · ");
-      const back = `${bridges} (Rank #${item.rank}, Sim ${Math.round(item.best.form_sim * 100)}%)`;
-      const tags = `vocabup cognate ${state.target} ${item.best.lang}`;
-      return `${front}\t${back}\t${tags}`;
+      return `${item.tgt}\t${bridges} (Rank #${item.rank})\tvocabup cognate ${state.target}`;
     });
     downloadFile(`vocabup_${srcTag}_to_${state.target}_anki.tsv`, lines.join("\n"), "text/tab-separated-values;charset=utf-8");
   } else {
     const lines = state.filteredFalseFriends.map((ff) => {
-      const front = `${ff.tgt} (⚠️ False friend with [${ff.source_lang.toUpperCase()}] ${ff.lookalike_src})`;
-      const back = `Actually means: ${ff.actual_src.join(", ")} (Rank #${ff.rank})`;
-      const tags = `vocabup false_friend ${state.target} ${ff.source_lang}`;
-      return `${front}\t${back}\t${tags}`;
+      return `${ff.tgt} (⚠️ False friend with [${ff.source_lang.toUpperCase()}] ${ff.lookalike_src})\tActually means: ${ff.actual_src.join(", ")}\tvocabup false_friend ${state.target}`;
     });
     downloadFile(`vocabup_${srcTag}_to_${state.target}_false_friends_anki.tsv`, lines.join("\n"), "text/tab-separated-values;charset=utf-8");
   }
 }
 
+/* ==================== RELOAD & EVENTS ==================== */
+async function reloadData() {
+  renderLanguageControls();
+  renderHeaderProgress();
+  state.activePackFilter = null;
+  state.quiz.rounds = [];
+
+  if (state.sources.length === 0) return;
+
+  el.globalStatus.textContent = "Loading vocabulary datasets...";
+  el.globalStatus.classList.remove("hidden");
+
+  try {
+    const datasets = await Promise.all(state.sources.map((s) => fetchPair(s, state.target)));
+    mergeDatasets(datasets);
+    applyFiltersAndSort();
+    el.globalStatus.classList.add("hidden");
+
+    if (state.view === "today") {
+      state.fc.active = false;
+      el.fcSession.classList.add("hidden");
+      el.todayHub.classList.remove("hidden");
+      renderTodayHub();
+    } else if (state.view === "packs") {
+      renderPacksView();
+    } else if (state.view === "quiz") {
+      startQuiz();
+    } else {
+      renderExplorerTable();
+    }
+  } catch (err) {
+    el.globalStatus.textContent = `Error loading data: ${err.message}`;
+    el.globalStatus.classList.remove("hidden");
+  }
+}
+
+function updateBalanceLabel() {
+  const f = Math.round(state.freqWeight * 100);
+  const s = 100 - f;
+  if (f === 50) el.balanceLabel.textContent = "Balanced (50/50)";
+  else if (f > 50) el.balanceLabel.textContent = `Frequency (${f}/${s})`;
+  else el.balanceLabel.textContent = `Similarity (${s}/${f})`;
+  if (el.roiTipWeights) {
+    el.roiTipWeights.textContent = `Current: ${f}% Frequency (α=${state.freqWeight.toFixed(1)}) · ${s}% Similarity`;
+  }
+}
+
 function wireEvents() {
+  // Primary Navigation
+  document.querySelectorAll(".nav-item, .mobile-nav-item").forEach((btn) => {
+    btn.addEventListener("click", () => setView(btn.dataset.view));
+  });
+  el.brandHome.addEventListener("click", (e) => {
+    e.preventDefault();
+    setView("today");
+  });
+
+  // Compact Language Popover
+  el.langPillBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const isHidden = el.langPopover.classList.toggle("hidden");
+    el.langPillBtn.setAttribute("aria-expanded", String(!isHidden));
+  });
+  el.langPopover.addEventListener("click", (e) => e.stopPropagation());
+
   el.targetSelect.addEventListener("change", () => {
     state.target = el.targetSelect.value;
     const avail = availableSourcesForTarget(state.target);
     state.sources = state.sources.filter((s) => avail.includes(s));
-    if (state.sources.length === 0 && avail.length > 0) {
-      state.sources = [avail[0]];
-    }
+    if (state.sources.length === 0 && avail.length > 0) state.sources = [avail[0]];
+    saveLanguagePrefs();
     reloadData();
   });
 
-  el.tabCognates.addEventListener("click", () => {
-    state.activeTab = "cognates";
-    state.page = 1;
-    el.tabCognates.classList.add("active");
-    el.tabCognates.setAttribute("aria-selected", "true");
-    el.tabFF.classList.remove("active");
-    el.tabFF.setAttribute("aria-selected", "false");
-    renderTable();
+  // Close popovers on outside click
+  document.addEventListener("click", () => {
+    el.langPopover.classList.add("hidden");
+    el.langPillBtn.setAttribute("aria-expanded", "false");
+    el.exportMenu.classList.add("hidden");
   });
 
-  el.tabFF.addEventListener("click", () => {
-    state.activeTab = "ff";
+  // Today Hub CTAs
+  el.btnStartDaily.addEventListener("click", () => {
+    startFlashcardSession(pickDailyDeck(10), "Daily 10");
+  });
+  el.btnTodayQuiz.addEventListener("click", () => {
+    setView("quiz");
+    startQuiz();
+  });
+  el.btnTodayAllPacks.addEventListener("click", () => setView("packs"));
+
+  // Flashcard controls
+  el.btnFcBack.addEventListener("click", () => {
+    state.fc.active = false;
+    el.fcSession.classList.add("hidden");
+    el.todayHub.classList.remove("hidden");
+    renderTodayHub();
+  });
+  el.fcCard.addEventListener("click", (e) => {
+    if (e.target.closest(".audio-btn")) return;
+    flipFlashcard();
+  });
+  el.btnFcReveal.addEventListener("click", flipFlashcard);
+  el.btnFcGotit.addEventListener("click", () => rateFlashcard(true));
+  el.btnFcTricky.addEventListener("click", () => rateFlashcard(false));
+  el.btnFcAudio.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const card = state.fc.deck[state.fc.index];
+    if (card) speakWord(card.tgt, state.target, false);
+  });
+  el.btnFcSlow.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const card = state.fc.deck[state.fc.index];
+    if (card) speakWord(card.tgt, state.target, true);
+  });
+  el.btnFcToQuiz.addEventListener("click", () => {
+    setView("quiz");
+    startQuiz();
+  });
+  el.btnFcMore.addEventListener("click", () => {
+    startFlashcardSession(pickDailyDeck(10), "Bonus 10");
+  });
+  el.btnFcDone.addEventListener("click", () => {
+    state.fc.active = false;
+    el.fcSession.classList.add("hidden");
+    el.todayHub.classList.remove("hidden");
+    renderTodayHub();
+  });
+
+  // Quiz controls
+  el.btnQuizTrue.addEventListener("click", () => answerQuiz(true));
+  el.btnQuizFalse.addEventListener("click", () => answerQuiz(false));
+  el.btnQuizNext.addEventListener("click", nextQuizRound);
+  el.btnQuizReplay.addEventListener("click", startQuiz);
+  el.btnQuizToToday.addEventListener("click", () => setView("today"));
+  el.btnQuizAudio.addEventListener("click", () => {
+    const r = state.quiz.rounds[state.quiz.index];
+    if (r) speakWord(r.tgt, state.target, false);
+  });
+  el.btnQuizSlow.addEventListener("click", () => {
+    const r = state.quiz.rounds[state.quiz.index];
+    if (r) speakWord(r.tgt, state.target, true);
+  });
+
+  // Explorer controls
+  el.tabCognates.addEventListener("click", () => {
+    state.explorerTab = "cognates";
     state.page = 1;
-    el.tabFF.classList.add("active");
-    el.tabFF.setAttribute("aria-selected", "true");
-    el.tabCognates.classList.remove("active");
-    el.tabCognates.setAttribute("aria-selected", "false");
-    renderTable();
+    renderExplorerTable();
+  });
+  el.tabFF.addEventListener("click", () => {
+    state.explorerTab = "ff";
+    state.page = 1;
+    renderExplorerTable();
+  });
+  el.btnToggleAdvanced.addEventListener("click", () => {
+    el.advancedPanel.classList.toggle("hidden");
+  });
+  el.btnExportMenu.addEventListener("click", (e) => {
+    e.stopPropagation();
+    el.exportMenu.classList.toggle("hidden");
+  });
+  el.btnExportCsv.addEventListener("click", () => {
+    el.exportMenu.classList.add("hidden");
+    exportCsv();
+  });
+  el.btnExportAnki.addEventListener("click", () => {
+    el.exportMenu.classList.add("hidden");
+    exportAnkiTsv();
+  });
+  el.btnClearPackFilter.addEventListener("click", () => {
+    state.activePackFilter = null;
+    applyFiltersAndSort();
+    renderExplorerTable();
   });
 
   el.tierSelect.addEventListener("change", () => {
     state.tier = Number(el.tierSelect.value);
     applyFiltersAndSort();
-    renderStats();
-    renderTable();
+    renderExplorerTable();
   });
-
+  el.hideExact.addEventListener("change", () => {
+    state.hideExact = el.hideExact.checked;
+    applyFiltersAndSort();
+    renderExplorerTable();
+  });
+  el.hideLearned.addEventListener("change", () => {
+    state.hideLearned = el.hideLearned.checked;
+    applyFiltersAndSort();
+    renderExplorerTable();
+  });
   el.simSlider.addEventListener("input", () => {
     state.minSim = Number(el.simSlider.value);
     el.simValue.textContent = `${Math.round(state.minSim * 100)}%`;
     applyFiltersAndSort();
-    renderStats();
-    renderTable();
+    renderExplorerTable();
   });
-
   el.balanceSlider.addEventListener("input", () => {
     state.freqWeight = Number(el.balanceSlider.value);
     state.sortCognates = { key: "roi", dir: "desc" };
     updateBalanceLabel();
     applyFiltersAndSort();
-    renderTable();
+    renderExplorerTable();
+  });
+  el.showAdvancedCols.addEventListener("change", () => {
+    state.showAdvancedCols = el.showAdvancedCols.checked;
+    renderExplorerTable();
+  });
+  el.searchInput.addEventListener("input", () => {
+    state.search = el.searchInput.value;
+    applyFiltersAndSort();
+    renderExplorerTable();
+  });
+  el.btnPrev.addEventListener("click", () => {
+    if (state.page > 1) {
+      state.page -= 1;
+      renderExplorerTable();
+    }
+  });
+  el.btnNext.addEventListener("click", () => {
+    state.page += 1;
+    renderExplorerTable();
   });
 
+  // Explorer delegated clicks (audio + mark learned)
+  el.views.explorer.addEventListener("click", (e) => {
+    const speakBtn = e.target.closest("[data-speak]");
+    if (speakBtn) {
+      speakWord(speakBtn.dataset.speak, state.target, false);
+      return;
+    }
+    const learnBtn = e.target.closest("[data-toggle-learned]");
+    if (learnBtn) {
+      const word = learnBtn.dataset.toggleLearned;
+      const isNowLearned = !learnBtn.classList.contains("is-learned");
+      markWordLearned(word, isNowLearned);
+      if (state.hideLearned) applyFiltersAndSort();
+      renderExplorerTable();
+    }
+  });
+
+  // Sortable headers
   document.querySelectorAll(".sort-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const table = btn.dataset.table;
       const key = btn.dataset.sort;
       const ascByDefault = ["rank", "tgt", "src", "lookalike_src", "actual_src"].includes(key);
-
       if (table === "cognates") {
-        if (state.sortCognates.key === key) {
-          state.sortCognates.dir = state.sortCognates.dir === "asc" ? "desc" : "asc";
-        } else {
-          state.sortCognates = { key, dir: ascByDefault ? "asc" : "desc" };
-        }
+        state.sortCognates =
+          state.sortCognates.key === key
+            ? { key, dir: state.sortCognates.dir === "asc" ? "desc" : "asc" }
+            : { key, dir: ascByDefault ? "asc" : "desc" };
         sortCognatesList(state.filteredCognates);
       } else {
-        if (state.sortFF.key === key) {
-          state.sortFF.dir = state.sortFF.dir === "asc" ? "desc" : "asc";
-        } else {
-          state.sortFF = { key, dir: ascByDefault ? "asc" : "desc" };
-        }
+        state.sortFF =
+          state.sortFF.key === key
+            ? { key, dir: state.sortFF.dir === "asc" ? "desc" : "asc" }
+            : { key, dir: ascByDefault ? "asc" : "desc" };
         sortFalseFriendsList(state.filteredFalseFriends);
       }
       state.page = 1;
       updateSortIndicators();
-      renderTable();
+      renderExplorerTable();
     });
   });
 
-  el.hideExact.addEventListener("change", () => {
-    state.hideExact = el.hideExact.checked;
-    applyFiltersAndSort();
-    renderStats();
-    renderTable();
-  });
+  // Keyboard shortcuts for Flashcards & Quiz
+  document.addEventListener("keydown", (e) => {
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
 
-  el.searchInput.addEventListener("input", () => {
-    state.search = el.searchInput.value;
-    applyFiltersAndSort();
-    renderTable();
-  });
-
-  el.btnPrev.addEventListener("click", () => {
-    if (state.page > 1) {
-      state.page -= 1;
-      renderTable();
+    if (state.view === "today" && state.fc.active && el.fcComplete.classList.contains("hidden")) {
+      if (e.code === "Space") {
+        e.preventDefault();
+        flipFlashcard();
+      } else if (e.key === "ArrowRight" && state.fc.flipped) {
+        rateFlashcard(true);
+      } else if (e.key === "ArrowLeft" && state.fc.flipped) {
+        rateFlashcard(false);
+      } else if (e.key.toLowerCase() === "a") {
+        const card = state.fc.deck[state.fc.index];
+        if (card) speakWord(card.tgt, state.target, false);
+      }
+    } else if (state.view === "quiz" && el.quizComplete.classList.contains("hidden")) {
+      if (!state.quiz.answered && e.key === "1") answerQuiz(true);
+      else if (!state.quiz.answered && e.key === "2") answerQuiz(false);
+      else if (state.quiz.answered && (e.key === "Enter" || e.code === "Space")) {
+        e.preventDefault();
+        nextQuizRound();
+      } else if (e.key.toLowerCase() === "a") {
+        const r = state.quiz.rounds[state.quiz.index];
+        if (r) speakWord(r.tgt, state.target, false);
+      }
     }
   });
-
-  el.btnNext.addEventListener("click", () => {
-    state.page += 1;
-    renderTable();
-  });
-
-  el.btnExportCsv.addEventListener("click", exportCsv);
-  el.btnExportAnki.addEventListener("click", exportAnkiTsv);
 }
 
 async function init() {
   wireEvents();
   updateBalanceLabel();
+
+  // Restore saved language preferences
+  if (state.progress.prefs?.target) state.target = state.progress.prefs.target;
+  if (Array.isArray(state.progress.prefs?.sources) && state.progress.prefs.sources.length > 0) {
+    state.sources = state.progress.prefs.sources;
+  }
 
   try {
     const resp = await fetch("data/manifest.json");
@@ -725,19 +1663,15 @@ async function init() {
     state.manifest = await resp.json();
 
     const targets = availableTargets();
-    if (!targets.includes(state.target) && targets.length > 0) {
-      state.target = targets[0];
-    }
+    if (!targets.includes(state.target) && targets.length > 0) state.target = targets[0];
     const availSources = availableSourcesForTarget(state.target);
     state.sources = state.sources.filter((s) => availSources.includes(s));
-    if (state.sources.length === 0 && availSources.length > 0) {
-      state.sources = [availSources[0]];
-    }
+    if (state.sources.length === 0 && availSources.length > 0) state.sources = [availSources[0]];
 
     await reloadData();
   } catch (err) {
-    el.statusBanner.textContent = `Could not initialize VocabUp: ${err.message}. Run the offline pipeline to generate docs/data/manifest.json.`;
-    el.statusBanner.classList.remove("hidden");
+    el.globalStatus.textContent = `Could not initialize VocabUp: ${err.message}`;
+    el.globalStatus.classList.remove("hidden");
   }
 }
 

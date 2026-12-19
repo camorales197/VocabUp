@@ -3,250 +3,522 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VocabUp — N-to-1 Cognate &amp; False Friend Explorer</title>
+  <title>VocabUp — Learn the Vocabulary You Almost Already Know</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232563eb'/><text x='16' y='22' font-size='18' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='white'>V</text></svg>" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="site-header">
-    <div class="container header-inner">
-      <div>
-        <div class="brand">
-          <span class="brand-badge">VocabUp</span>
-          <h1>Cognate &amp; False-Friend Explorer</h1>
-        </div>
-        <p class="subtitle">
-          Discover high-frequency vocabulary you almost already know from <strong>N source languages → 1 target language</strong>, and spot tricky false friends.
-        </p>
+  <!-- Persistent Top Header -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="topbar-left">
+        <a href="#today" class="brand" id="brand-home">
+          <span class="brand-mark">V</span>
+          <span class="brand-name">VocabUp</span>
+        </a>
+
+        <nav class="desktop-nav" aria-label="Primary navigation">
+          <button type="button" class="nav-item active" data-view="today">Today</button>
+          <button type="button" class="nav-item" data-view="packs">Packs</button>
+          <button type="button" class="nav-item" data-view="quiz">Quiz</button>
+          <button type="button" class="nav-item" data-view="explorer">Explorer</button>
+        </nav>
       </div>
-      <div class="header-actions">
-        <button id="btn-export-csv" class="btn btn-secondary" title="Download current filtered list as CSV">
-          Export CSV
-        </button>
-        <button id="btn-export-anki" class="btn btn-primary" title="Download current filtered list as Anki-ready TSV">
-          Export Anki (.tsv)
-        </button>
+
+      <div class="topbar-right">
+        <div class="lang-popover-wrap">
+          <button type="button" id="lang-pill-btn" class="lang-pill-btn" aria-expanded="false" aria-controls="lang-popover">
+            <span id="lang-pill-text">🇪🇸 + 🇬🇧 → 🇫🇷</span>
+            <span class="caret">▾</span>
+          </button>
+
+          <div id="lang-popover" class="lang-popover hidden" role="dialog" aria-label="Language settings">
+            <div class="popover-section">
+              <label class="field-label" for="target-select">I'm learning</label>
+              <select id="target-select" class="select-input"></select>
+            </div>
+            <div class="popover-section">
+              <span class="field-label">Languages I already know</span>
+              <div id="source-chips" class="chip-row"></div>
+            </div>
+            <div class="popover-section popover-presets">
+              <span class="field-label">Quick presets</span>
+              <div id="preset-buttons" class="chip-row"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="progress-pill" id="header-progress-pill" title="Your daily streak and mastered words">
+          <span id="header-streak">🔥 0d</span>
+          <span class="pill-sep">·</span>
+          <span id="header-learned">✓ 0 learned</span>
+        </div>
       </div>
     </div>
   </header>
 
-  <main class="container">
-    <!-- Language Selector Panel -->
-    <section class="card selector-card" aria-label="Language selection">
-      <div class="selector-grid">
-        <div class="selector-group">
-          <label class="field-label" for="target-select">Target Language (Learning)</label>
-          <select id="target-select" class="select-input"></select>
+  <main class="container main-content">
+    <div id="global-status" class="status-banner hidden"></div>
+
+    <!-- ==================== VIEW 1: TODAY ==================== -->
+    <section id="view-today" class="app-view">
+      <!-- Today Hub -->
+      <div id="today-hub">
+        <div class="greeting-row">
+          <div>
+            <h1 id="today-greeting" class="page-title">Ready for 2 minutes of French?</h1>
+            <p id="today-subtitle" class="page-sub">Focus on high-frequency words you already half-know from your languages.</p>
+          </div>
         </div>
 
-        <div class="selector-group selector-sources">
-          <span class="field-label">Known Source Languages (Select 1 to N)</span>
-          <div id="source-chips" class="chip-row" role="group" aria-label="Source languages"></div>
+        <!-- Hero Card: Daily 10 Flashcards -->
+        <div class="card hero-card">
+          <div class="hero-top">
+            <span class="eyebrow">Daily 10 Flashcards</span>
+            <span id="today-daily-badge" class="daily-badge">0 / 10 today</span>
+          </div>
+          <p class="hero-desc" id="today-hero-desc">
+            10 high-impact near-cognates picked from the most common words—no trivial exact duplicates.
+          </p>
+          <div id="today-preview-words" class="preview-words"></div>
+          <div class="hero-actions">
+            <button type="button" id="btn-start-daily" class="btn btn-primary btn-lg">
+              ▶ Start Today's 10
+            </button>
+            <span class="hero-hint" id="today-tricky-hint"></span>
+          </div>
+        </div>
+
+        <!-- Two Quick-Action Cards -->
+        <div class="quick-grid">
+          <div class="card quick-card">
+            <div class="quick-eyebrow">🎭 True or False Friend?</div>
+            <h2 class="quick-title">60-Second Trap Check</h2>
+            <p class="quick-desc" id="today-quiz-desc">
+              Can you spot tricky lookalikes before they trip you up?
+            </p>
+            <button type="button" id="btn-today-quiz" class="btn btn-secondary">
+              Play 60s Quiz (10 rounds)
+            </button>
+          </div>
+
+          <div class="card quick-card">
+            <div class="quick-eyebrow">🧩 Pattern of the Day</div>
+            <h2 class="quick-title" id="today-pack-title">Loading pattern...</h2>
+            <p class="quick-desc" id="today-pack-desc">
+              Learn 1 spelling rule to unlock dozens of words at once.
+            </p>
+            <div class="quick-actions">
+              <button type="button" id="btn-today-pack" class="btn btn-secondary">
+                Practice This Pack
+              </button>
+              <button type="button" id="btn-today-all-packs" class="btn btn-ghost">
+                All Packs →
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Head Start Progress Card -->
+        <div class="card headstart-card">
+          <div class="headstart-top">
+            <span class="headstart-label" id="headstart-label">Your Head Start</span>
+            <span class="headstart-numbers" id="headstart-numbers">—</span>
+          </div>
+          <div id="headstart-bar" class="stacked-bar"></div>
+          <div id="headstart-legend" class="legend-row"></div>
         </div>
       </div>
 
-      <div class="preset-row">
-        <span class="preset-label">Quick presets:</span>
-        <div id="preset-buttons" class="chip-row"></div>
+      <!-- Focused Flashcard Session (replaces Today Hub while active) -->
+      <div id="flashcard-session" class="session-wrap hidden">
+        <div class="session-header">
+          <button type="button" id="btn-fc-back" class="btn btn-ghost btn-sm">← Back</button>
+          <div class="session-meta">
+            <span id="fc-deck-title" class="session-title">Daily 10</span>
+            <span id="fc-counter" class="session-counter">1 / 10</span>
+          </div>
+          <label class="toggle-inline">
+            <input type="checkbox" id="fc-autoplay" checked />
+            <span>🔊 Auto-play</span>
+          </label>
+        </div>
+
+        <div class="progress-track">
+          <div id="fc-progress-fill" class="progress-fill" style="width: 10%"></div>
+        </div>
+
+        <!-- Active Card -->
+        <div id="fc-stage" class="fc-stage">
+          <div id="fc-card" class="card fc-card" tabindex="0" role="button" aria-label="Flip flashcard">
+            <div class="fc-card-top">
+              <span id="fc-freq-badge" class="freq-tag">Everyday</span>
+              <div class="audio-controls">
+                <button type="button" id="btn-fc-audio" class="audio-btn" title="Listen (A)">🔊 Listen</button>
+                <button type="button" id="btn-fc-slow" class="audio-btn audio-btn-slow" title="Listen slowly">🐢</button>
+              </div>
+            </div>
+
+            <div class="fc-front">
+              <div id="fc-target-word" class="fc-word">—</div>
+              <div id="fc-flip-hint" class="fc-hint">Tap card or press Space to reveal</div>
+            </div>
+
+            <div id="fc-back" class="fc-back hidden">
+              <div class="fc-divider"></div>
+              <div id="fc-bridges" class="fc-bridges"></div>
+              <div id="fc-pattern-tip" class="fc-pattern-tip hidden"></div>
+            </div>
+          </div>
+
+          <div id="fc-reveal-row" class="fc-actions">
+            <button type="button" id="btn-fc-reveal" class="btn btn-primary btn-lg btn-wide">
+              Reveal Answer <span class="kbd">Space</span>
+            </button>
+          </div>
+
+          <div id="fc-rate-row" class="fc-actions fc-actions-2 hidden">
+            <button type="button" id="btn-fc-tricky" class="btn btn-warn btn-lg">
+              ↻ Still tricky <span class="kbd">←</span>
+            </button>
+            <button type="button" id="btn-fc-gotit" class="btn btn-success btn-lg">
+              ✓ Got it! <span class="kbd">→</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Session Complete Celebration -->
+        <div id="fc-complete" class="card complete-card hidden">
+          <div class="complete-emoji">🎉</div>
+          <h2 id="fc-complete-title">Session Complete!</h2>
+          <p id="fc-complete-sub" class="page-sub"></p>
+          <div class="complete-actions">
+            <button type="button" id="btn-fc-to-quiz" class="btn btn-primary">
+              🎭 Cool down with 60s Quiz
+            </button>
+            <button type="button" id="btn-fc-more" class="btn btn-secondary">
+              ▶ Do 10 More Words
+            </button>
+            <button type="button" id="btn-fc-done" class="btn btn-ghost">
+              Back to Today
+            </button>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- Coverage & Stats Summary -->
-    <section class="stats-grid" aria-label="Coverage statistics">
-      <div class="card stat-card">
-        <span class="stat-label">Vocabulary Unlocked</span>
-        <div class="stat-value" id="stat-unlocked">—</div>
-        <div class="stat-sub" id="stat-unlocked-sub">Select at least one source language</div>
+    <!-- ==================== VIEW 2: PACKS ==================== -->
+    <section id="view-packs" class="app-view hidden">
+      <div class="section-head">
+        <div>
+          <h1 class="page-title">Cognate Pattern Packs</h1>
+          <p class="page-sub" id="packs-subtitle">Learn 1 spelling rule → unlock dozens of everyday words at once.</p>
+        </div>
       </div>
+      <div id="packs-grid" class="packs-grid"></div>
+    </section>
 
-      <div class="card stat-card stat-card-wide">
-        <span class="stat-label">Best-Bridge Breakdown (N → 1 Contribution)</span>
-        <div id="stat-breakdown-bar" class="stacked-bar" aria-hidden="true"></div>
-        <div id="stat-breakdown-legend" class="legend-row"></div>
-      </div>
+    <!-- ==================== VIEW 3: QUIZ ==================== -->
+    <section id="view-quiz" class="app-view hidden">
+      <div class="session-wrap">
+        <div class="session-header">
+          <div class="session-meta">
+            <span class="session-title">🎭 True Friend or False Friend?</span>
+            <span id="quiz-counter" class="session-counter">Round 1 / 10</span>
+          </div>
+          <div class="quiz-score-pill">
+            Score: <strong id="quiz-score">0</strong> · Best: <strong id="quiz-best">0</strong>/10
+          </div>
+        </div>
 
-      <div class="card stat-card">
-        <span class="stat-label">False Friends Flagged</span>
-        <div class="stat-value stat-value-warn" id="stat-ff">—</div>
-        <div class="stat-sub" id="stat-ff-sub">High-confidence traps</div>
+        <div class="progress-track">
+          <div id="quiz-progress-fill" class="progress-fill" style="width: 10%"></div>
+        </div>
+
+        <div id="quiz-stage">
+          <div class="card quiz-card">
+            <div class="fc-card-top">
+              <span id="quiz-prompt-label" class="freq-tag">Does it mean what it looks like?</span>
+              <div class="audio-controls">
+                <button type="button" id="btn-quiz-audio" class="audio-btn" title="Listen (A)">🔊 Listen</button>
+                <button type="button" id="btn-quiz-slow" class="audio-btn audio-btn-slow" title="Listen slowly">🐢</button>
+              </div>
+            </div>
+
+            <div class="quiz-matchup">
+              <div class="quiz-word-box">
+                <span class="quiz-lang-label" id="quiz-tgt-lang">🇫🇷 French</span>
+                <span class="quiz-big-word" id="quiz-tgt-word">—</span>
+              </div>
+              <span class="quiz-vs">vs.</span>
+              <div class="quiz-word-box">
+                <span class="quiz-lang-label" id="quiz-src-lang">🇪🇸 Spanish</span>
+                <span class="quiz-big-word" id="quiz-src-word">—</span>
+              </div>
+            </div>
+
+            <div id="quiz-feedback" class="quiz-feedback hidden">
+              <div id="quiz-feedback-verdict" class="feedback-verdict"></div>
+              <div id="quiz-feedback-detail" class="feedback-detail"></div>
+              <div id="quiz-feedback-superpower" class="feedback-superpower hidden"></div>
+            </div>
+          </div>
+
+          <div id="quiz-choice-row" class="fc-actions fc-actions-2">
+            <button type="button" id="btn-quiz-true" class="btn btn-success btn-lg">
+              ✓ True Friend <span class="kbd">1</span>
+            </button>
+            <button type="button" id="btn-quiz-false" class="btn btn-warn btn-lg">
+              ⚠️ False Friend! <span class="kbd">2</span>
+            </button>
+          </div>
+
+          <div id="quiz-next-row" class="fc-actions hidden">
+            <button type="button" id="btn-quiz-next" class="btn btn-primary btn-lg btn-wide">
+              Next Round → <span class="kbd">Enter</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="quiz-complete" class="card complete-card hidden">
+          <div class="complete-emoji" id="quiz-complete-emoji">🏆</div>
+          <h2 id="quiz-complete-title">Quiz Complete!</h2>
+          <p id="quiz-complete-sub" class="page-sub"></p>
+          <div class="complete-actions">
+            <button type="button" id="btn-quiz-replay" class="btn btn-primary">
+              🔄 Play Another 10 Rounds
+            </button>
+            <button type="button" id="btn-quiz-to-today" class="btn btn-secondary">
+              Back to Today
+            </button>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- Tabs & Filters -->
-    <section class="card controls-card" aria-label="Filters and view controls">
-      <div class="tabs-bar">
-        <div class="tab-group" role="tablist">
-          <button id="tab-cognates" class="tab-btn active" role="tab" aria-selected="true">
-            Cognates <span class="tab-count" id="tab-count-cognates">0</span>
-          </button>
-          <button id="tab-ff" class="tab-btn" role="tab" aria-selected="false">
-            False Friends <span class="tab-count tab-count-warn" id="tab-count-ff">0</span>
-          </button>
+    <!-- ==================== VIEW 4: EXPLORER ==================== -->
+    <section id="view-explorer" class="app-view hidden">
+      <div class="card controls-card">
+        <div class="explorer-top-row">
+          <div class="tab-group" role="tablist">
+            <button id="tab-cognates" class="tab-btn active" role="tab" aria-selected="true">
+              Cognates <span class="tab-count" id="tab-count-cognates">0</span>
+            </button>
+            <button id="tab-ff" class="tab-btn" role="tab" aria-selected="false">
+              False Friends <span class="tab-count tab-count-warn" id="tab-count-ff">0</span>
+            </button>
+          </div>
+
+          <div class="search-wrap">
+            <input
+              id="search-input"
+              type="search"
+              class="text-input"
+              placeholder="Search word, bridge, or meaning..."
+              aria-label="Search words"
+            />
+          </div>
+
+          <div class="explorer-tools">
+            <button type="button" id="btn-toggle-advanced" class="btn btn-secondary btn-sm">
+              ⚙ Advanced ▾
+            </button>
+            <div class="dropdown-wrap">
+              <button type="button" id="btn-export-menu" class="btn btn-secondary btn-sm">
+                ↓ Export ▾
+              </button>
+              <div id="export-menu" class="dropdown-menu hidden">
+                <button type="button" id="btn-export-csv" class="dropdown-item">Export CSV</button>
+                <button type="button" id="btn-export-anki" class="dropdown-item">Export Anki (.tsv)</button>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div class="search-wrap">
-          <input
-            id="search-input"
-            type="search"
-            class="text-input"
-            placeholder="Search target word, source cognate, or meaning..."
-            aria-label="Search words"
-          />
+        <!-- Active Pack Filter Pill (shown when jumping from Packs -> Browse) -->
+        <div id="explorer-pack-banner" class="pack-filter-banner hidden">
+          <span id="explorer-pack-banner-text"></span>
+          <button type="button" id="btn-clear-pack-filter" class="btn btn-ghost btn-sm">✕ Clear pattern filter</button>
         </div>
-      </div>
 
-      <div id="cognate-filters" class="filters-grid">
-        <div class="filter-item">
-          <label class="field-label" for="tier-select">Frequency Tier</label>
-          <select id="tier-select" class="select-input">
+        <!-- Simple Inline Filter Chips -->
+        <div id="explorer-simple-filters" class="simple-filters">
+          <select id="tier-select" class="select-input select-sm" aria-label="Frequency tier">
             <option value="5000">Top 5,000 words</option>
             <option value="2500">Top 2,500 words</option>
             <option value="1000">Top 1,000 words</option>
           </select>
+
+          <label class="checkbox-label">
+            <input id="hide-exact" type="checkbox" />
+            <span>Hide exact matches</span>
+          </label>
+
+          <label class="checkbox-label">
+            <input id="hide-learned" type="checkbox" />
+            <span>Hide learned</span>
+          </label>
         </div>
 
-        <div class="filter-item">
-          <label class="field-label" for="sim-slider">
-            Min Form Similarity: <strong id="sim-value">70%</strong>
-          </label>
-          <input id="sim-slider" type="range" min="0.50" max="1.00" step="0.02" value="0.70" />
-        </div>
+        <!-- Collapsible Advanced Filters (NLP Controls) -->
+        <div id="advanced-panel" class="advanced-panel hidden">
+          <div class="filter-item">
+            <label class="field-label" for="sim-slider">
+              Min Form Similarity: <strong id="sim-value">70%</strong>
+            </label>
+            <input id="sim-slider" type="range" min="0.50" max="1.00" step="0.02" value="0.70" />
+          </div>
 
-        <div class="filter-item">
-          <label class="field-label" for="balance-slider">
-            Ranking Focus: <strong id="balance-label">Balanced (50/50)</strong>
-          </label>
-          <div class="slider-ends">
-            <span>Similarity</span>
-            <input id="balance-slider" type="range" min="0" max="1" step="0.1" value="0.5" />
-            <span>Frequency</span>
+          <div class="filter-item">
+            <label class="field-label" for="balance-slider">
+              Ranking Focus: <strong id="balance-label">Balanced (50/50)</strong>
+            </label>
+            <div class="slider-ends">
+              <span>Similarity</span>
+              <input id="balance-slider" type="range" min="0" max="1" step="0.1" value="0.5" />
+              <span>Frequency</span>
+            </div>
+          </div>
+
+          <div class="filter-item filter-checkbox">
+            <label class="checkbox-label">
+              <input id="show-advanced-cols" type="checkbox" />
+              <span>Show Semantic &amp; ROI columns</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Results Table -->
+      <div class="card table-card">
+        <div id="status-banner" class="status-banner hidden"></div>
+
+        <div id="cognates-panel">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="col-rank">
+                    <button type="button" class="sort-btn" data-table="cognates" data-sort="rank">
+                      Freq <span class="sort-arrow"></span>
+                    </button>
+                  </th>
+                  <th class="col-target">
+                    <button type="button" class="sort-btn" data-table="cognates" data-sort="tgt">
+                      Target Word <span class="sort-arrow"></span>
+                    </button>
+                  </th>
+                  <th class="col-bridges">
+                    <button type="button" class="sort-btn" data-table="cognates" data-sort="src">
+                      Known Language Bridge(s) <span class="sort-arrow"></span>
+                    </button>
+                  </th>
+                  <th class="col-sim">
+                    <button type="button" class="sort-btn" data-table="cognates" data-sort="form_sim">
+                      Closeness <span class="sort-arrow"></span>
+                    </button>
+                  </th>
+                  <th class="col-sem adv-col hidden">
+                    <button type="button" class="sort-btn" data-table="cognates" data-sort="sem_sim">
+                      Semantic <span class="sort-arrow"></span>
+                    </button>
+                  </th>
+                  <th class="col-roi adv-col hidden">
+                    <div class="th-with-tip">
+                      <button type="button" class="sort-btn active" data-table="cognates" data-sort="roi">
+                        ROI <span class="sort-arrow"></span>
+                      </button>
+                      <span class="info-tip" tabindex="0" aria-label="How ROI is calculated">
+                        ?
+                        <span class="tip-popover" role="tooltip">
+                          <strong>Learning ROI (0.00 – 1.00)</strong><br />
+                          Balances frequency against spelling similarity:<br />
+                          <code>ROI = norm_zipf<sup>α</sup> × form_sim<sup>1−α</sup></code><br />
+                          <span id="roi-tip-weights">Current: 50% Frequency · 50% Similarity</span>
+                        </span>
+                      </span>
+                    </div>
+                  </th>
+                  <th class="col-status">Learned</th>
+                </tr>
+              </thead>
+              <tbody id="cognates-tbody"></tbody>
+            </table>
           </div>
         </div>
 
-        <div class="filter-item filter-checkbox">
-          <label class="checkbox-label">
-            <input id="hide-exact" type="checkbox" />
-            <span>Hide exact identical words</span>
-          </label>
-        </div>
-      </div>
-    </section>
-
-    <!-- Results Table -->
-    <section class="card table-card">
-      <div id="status-banner" class="status-banner hidden"></div>
-
-      <div id="cognates-panel">
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th class="col-rank">
-                  <button type="button" class="sort-btn" data-table="cognates" data-sort="rank">
-                    Rank <span class="sort-arrow"></span>
-                  </button>
-                </th>
-                <th class="col-target">
-                  <button type="button" class="sort-btn" data-table="cognates" data-sort="tgt">
-                    Target Word <span class="sort-arrow"></span>
-                  </button>
-                </th>
-                <th class="col-bridges">
-                  <button type="button" class="sort-btn" data-table="cognates" data-sort="src">
-                    Known Language Bridge(s) <span class="sort-arrow"></span>
-                  </button>
-                </th>
-                <th class="col-sim">
-                  <button type="button" class="sort-btn" data-table="cognates" data-sort="form_sim">
-                    Form Similarity <span class="sort-arrow"></span>
-                  </button>
-                </th>
-                <th class="col-sem">
-                  <button type="button" class="sort-btn" data-table="cognates" data-sort="sem_sim">
-                    Semantic <span class="sort-arrow"></span>
-                  </button>
-                </th>
-                <th class="col-roi">
-                  <div class="th-with-tip">
-                    <button type="button" class="sort-btn active" data-table="cognates" data-sort="roi">
-                      ROI <span class="sort-arrow"></span>
+        <div id="ff-panel" class="hidden">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="col-rank">
+                    <button type="button" class="sort-btn" data-table="ff" data-sort="rank">
+                      Freq <span class="sort-arrow"></span>
                     </button>
-                    <span class="info-tip" tabindex="0" aria-label="How ROI is calculated">
-                      ?
-                      <span class="tip-popover" role="tooltip">
-                        <strong>Learning ROI (0.00 – 1.00)</strong><br />
-                        Balances everyday word frequency against spelling similarity:<br />
-                        <code>ROI = norm_zipf<sup>α</sup> × form_sim<sup>1−α</sup></code><br />
-                        <span id="roi-tip-weights">Current: 50% Frequency · 50% Similarity</span><br />
-                        <span class="tip-hint">Drag “Ranking Focus” above to adjust α.</span>
-                      </span>
-                    </span>
-                  </div>
-                </th>
-              </tr>
-            </thead>
-            <tbody id="cognates-tbody"></tbody>
-          </table>
+                  </th>
+                  <th class="col-target">
+                    <button type="button" class="sort-btn" data-table="ff" data-sort="tgt">
+                      Target Word <span class="sort-arrow"></span>
+                    </button>
+                  </th>
+                  <th class="col-trap">
+                    <button type="button" class="sort-btn" data-table="ff" data-sort="lookalike_src">
+                      Looks Like (Trap) <span class="sort-arrow"></span>
+                    </button>
+                  </th>
+                  <th class="col-meaning">
+                    <button type="button" class="sort-btn" data-table="ff" data-sort="actual_src">
+                      Actually Means <span class="sort-arrow"></span>
+                    </button>
+                  </th>
+                  <th class="col-sim">
+                    <button type="button" class="sort-btn" data-table="ff" data-sort="form_sim">
+                      Closeness <span class="sort-arrow"></span>
+                    </button>
+                  </th>
+                  <th class="col-note">
+                    <button type="button" class="sort-btn active" data-table="ff" data-sort="danger">
+                      Bilingual Note <span class="sort-arrow"></span>
+                    </button>
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="ff-tbody"></tbody>
+            </table>
+          </div>
         </div>
-      </div>
 
-      <div id="ff-panel" class="hidden">
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th class="col-rank">
-                  <button type="button" class="sort-btn" data-table="ff" data-sort="rank">
-                    Rank <span class="sort-arrow"></span>
-                  </button>
-                </th>
-                <th class="col-target">
-                  <button type="button" class="sort-btn" data-table="ff" data-sort="tgt">
-                    Target Word <span class="sort-arrow"></span>
-                  </button>
-                </th>
-                <th class="col-trap">
-                  <button type="button" class="sort-btn" data-table="ff" data-sort="lookalike_src">
-                    Looks Like (Trap) <span class="sort-arrow"></span>
-                  </button>
-                </th>
-                <th class="col-meaning">
-                  <button type="button" class="sort-btn" data-table="ff" data-sort="actual_src">
-                    Actually Means <span class="sort-arrow"></span>
-                  </button>
-                </th>
-                <th class="col-sim">
-                  <button type="button" class="sort-btn" data-table="ff" data-sort="form_sim">
-                    Form Similarity <span class="sort-arrow"></span>
-                  </button>
-                </th>
-                <th class="col-note">
-                  <button type="button" class="sort-btn active" data-table="ff" data-sort="danger">
-                    Cross-Language Note <span class="sort-arrow"></span>
-                  </button>
-                </th>
-              </tr>
-            </thead>
-            <tbody id="ff-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="pagination-bar" id="pagination-bar">
-        <span id="pagination-info" class="pagination-info"></span>
-        <div class="pagination-actions">
-          <button id="btn-prev" class="btn btn-secondary btn-sm">Previous</button>
-          <button id="btn-next" class="btn btn-secondary btn-sm">Next</button>
+        <div class="pagination-bar" id="pagination-bar">
+          <span id="pagination-info" class="pagination-info"></span>
+          <div class="pagination-actions">
+            <button id="btn-prev" class="btn btn-secondary btn-sm">Previous</button>
+            <button id="btn-next" class="btn btn-secondary btn-sm">Next</button>
+          </div>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container">
-      <span>VocabUp — Built offline with <code>wordfreq</code>, <code>simplemma</code>, MUSE bilingual dictionaries, <code>rapidfuzz</code>, and multilingual embeddings.</span>
-    </div>
-  </footer>
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-nav" aria-label="Mobile navigation">
+    <button type="button" class="mobile-nav-item active" data-view="today">
+      <span class="mnav-icon">☀️</span>
+      <span>Today</span>
+    </button>
+    <button type="button" class="mobile-nav-item" data-view="packs">
+      <span class="mnav-icon">🧩</span>
+      <span>Packs</span>
+    </button>
+    <button type="button" class="mobile-nav-item" data-view="quiz">
+      <span class="mnav-icon">🎭</span>
+      <span>Quiz</span>
+    </button>
+    <button type="button" class="mobile-nav-item" data-view="explorer">
+      <span class="mnav-icon">🔍</span>
+      <span>Explorer</span>
+    </button>
+  </nav>
 
   <script type="module" src="app.js"></script>
 </body>
