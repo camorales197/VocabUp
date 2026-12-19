@@ -115,18 +115,28 @@ def select_daily_batch(
     return [items[(start + i) % n] for i in range(min(count, n))]
 
 
+REPO_URL = "https://github.com/camorales197/VocabUp"
+WORKFLOW_URL = f"{REPO_URL}/blob/main/.github/workflows/daily-digest.yml"
+NEW_ISSUE_URL = f"{REPO_URL}/issues/new?title=Request+daily+digest:+%5Bsources%5D+%E2%86%92+%5Btarget%5D&body=Please+add+a+daily+digest+issue+for:%0A-+Known+languages:+%0A-+Target+language:+%0A"
+
+
 def format_issue_body(sources: list[str], target: str) -> str:
     """Create the welcoming description body for a language-specific digest issue."""
     src_display = ", ".join(f"{_lang_flag(s)} **{_lang_name(s)}**" for s in sources)
     tgt_display = f"{_lang_flag(target)} **{_lang_name(target)}**"
     return (
         f"## Daily {tgt_display} Study Digest\n\n"
-        f"Every day, this issue receives a bite-sized study comment with:\n"
+        f"Every day at **07:00 UTC**, this issue receives a bite-sized study comment with:\n"
         f"- **10 high-ROI cognates** unlocked from {src_display}\n"
-        f"- **2 high-confidence false friends** (*faux amis*) to watch out for\n\n"
-        f"### How to Subscribe\n"
+        f"- **2 high-confidence false friends** (*faux amis*) to watch out for\n"
+        f"- A collapsible **30-second self-test**\n\n"
+        f"### 📬 How to Subscribe\n"
         f"Click **Subscribe** in the right-hand sidebar of this issue to get daily notifications (or emails, based on your GitHub notification settings).\n\n"
-        f"🌐 Explore all 5,000 words interactively at **[VocabUp]({LIVE_APP_URL})**.\n"
+        f"### 🌍 Want a Different Language Setup?\n"
+        f"VocabUp supports all 42 pairs across `ES`, `FR`, `EN`, `IT`, `PT`, `DE`, and `NL` (e.g., `ES + EN + FR → NL` or `EN → DE`). To get a dedicated daily issue for your language combination:\n"
+        f"- **Quickest way:** [Open a request issue]({NEW_ISSUE_URL}) with the languages you know and the language you are learning.\n"
+        f"- **Or open a PR:** Add a 6-line entry to the `matrix.digest` list in [`.github/workflows/daily-digest.yml`]({WORKFLOW_URL}) — the workflow will automatically create the issue and start posting daily!\n\n"
+        f"🌐 Practice interactively with flashcards, pattern packs, and audio at **[VocabUp]({LIVE_APP_URL})**.\n"
     )
 
 

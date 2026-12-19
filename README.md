@@ -45,6 +45,16 @@ Across the **top 5,000 French lemmas** (at ≥ 70% form similarity):
    - **Cross-Language Notes**: Automatically highlights when a word is a trap in one of your languages but a **true friend** in another (for example, French *amour* ≠ English *armour*, with a green note: `✓ True friend in ES: amor`).
 5. **Study Offline**: Click **Export CSV** or **Export Anki (`.tsv`)** to import your filtered list directly into Anki or any flashcard app.
 
+### 📬 Daily Study Digest (via GitHub Issues)
+Prefer a bite-sized daily nudge in your inbox instead of opening the app? VocabUp runs a free daily GitHub Action (`.github/workflows/daily-digest.yml`) that posts **10 high-ROI cognates + 2 false friends + a 30-second self-test** every morning at **07:00 UTC** to language-specific GitHub Issues.
+
+- **How to subscribe:**
+  1. Browse open [`daily-digest` issues](https://github.com/camorales197/VocabUp/issues?q=is%3Aissue+is%3Aopen+label%3Adaily-digest) (starting with **`🇫🇷 Daily French Study Digest (from 🇪🇸 ES + 🇬🇧 EN + 🇮🇹 IT + 🇵🇹 PT)`**).
+  2. Click **Subscribe** in the right-hand sidebar of the issue to receive daily GitHub/email notifications.
+- **Want a different language setup?** (e.g., `ES + EN + FR → NL` or `EN → DE`):
+  - **Option 1:** [Open a quick issue](https://github.com/camorales197/VocabUp/issues/new?title=Request+daily+digest:+%5Bsources%5D+%E2%86%92+%5Btarget%5D) telling us your known languages and target language.
+  - **Option 2 (PR):** Add a new entry under `matrix.digest` in [`.github/workflows/daily-digest.yml`](.github/workflows/daily-digest.yml) — the workflow automatically creates the issue on its next run and posts daily comments to it.
+
 ---
 
 ## Technical Details (Architecture & NLP Pipeline)
