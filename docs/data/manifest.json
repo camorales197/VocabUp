@@ -1,6 +1,12 @@
 {
-  "generated_at": "2026-12-19T21:37:49+00:00",
+  "generated_at": "2026-12-19T21:52:55+00:00",
   "languages": {
+    "de": {
+      "code": "de",
+      "name": "German",
+      "native_name": "Deutsch",
+      "color": "#0891b2"
+    },
     "en": {
       "code": "en",
       "name": "English",
@@ -40,6 +46,110 @@
   },
   "pairs": [
     {
+      "source": "de",
+      "target": "en",
+      "file": "de-en.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 2685,
+        "cognates_sim_70": 2223,
+        "cognates_exact": 1421,
+        "false_friends_total": 200
+      }
+    },
+    {
+      "source": "de",
+      "target": "es",
+      "file": "de-es.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 2089,
+        "cognates_sim_70": 1556,
+        "cognates_exact": 622,
+        "false_friends_total": 102
+      }
+    },
+    {
+      "source": "de",
+      "target": "fr",
+      "file": "de-fr.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 2097,
+        "cognates_sim_70": 1703,
+        "cognates_exact": 939,
+        "false_friends_total": 169
+      }
+    },
+    {
+      "source": "de",
+      "target": "it",
+      "file": "de-it.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 2048,
+        "cognates_sim_70": 1587,
+        "cognates_exact": 764,
+        "false_friends_total": 62
+      }
+    },
+    {
+      "source": "de",
+      "target": "nl",
+      "file": "de-nl.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3526,
+        "cognates_sim_70": 2508,
+        "cognates_exact": 1176,
+        "false_friends_total": 117
+      }
+    },
+    {
+      "source": "de",
+      "target": "pt",
+      "file": "de-pt.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 2091,
+        "cognates_sim_70": 1619,
+        "cognates_exact": 868,
+        "false_friends_total": 73
+      }
+    },
+    {
+      "source": "en",
+      "target": "de",
+      "file": "en-de.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 2105,
+        "cognates_sim_70": 1598,
+        "cognates_exact": 901,
+        "false_friends_total": 128
+      }
+    },
+    {
+      "source": "en",
+      "target": "es",
+      "file": "en-es.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3283,
+        "cognates_sim_70": 2524,
+        "cognates_exact": 801,
+        "false_friends_total": 178
+      }
+    },
+    {
       "source": "en",
       "target": "fr",
       "file": "en-fr.json",
@@ -54,6 +164,19 @@
     },
     {
       "source": "en",
+      "target": "it",
+      "file": "en-it.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3190,
+        "cognates_sim_70": 2376,
+        "cognates_exact": 701,
+        "false_friends_total": 124
+      }
+    },
+    {
+      "source": "en",
       "target": "nl",
       "file": "en-nl.json",
       "top_n": 5000,
@@ -63,6 +186,45 @@
         "cognates_sim_70": 1972,
         "cognates_exact": 1112,
         "false_friends_total": 133
+      }
+    },
+    {
+      "source": "en",
+      "target": "pt",
+      "file": "en-pt.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3296,
+        "cognates_sim_70": 2463,
+        "cognates_exact": 851,
+        "false_friends_total": 163
+      }
+    },
+    {
+      "source": "es",
+      "target": "de",
+      "file": "es-de.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 1747,
+        "cognates_sim_70": 1303,
+        "cognates_exact": 684,
+        "false_friends_total": 57
+      }
+    },
+    {
+      "source": "es",
+      "target": "en",
+      "file": "es-en.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3232,
+        "cognates_sim_70": 2609,
+        "cognates_exact": 1133,
+        "false_friends_total": 176
       }
     },
     {
@@ -80,6 +242,19 @@
     },
     {
       "source": "es",
+      "target": "it",
+      "file": "es-it.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3926,
+        "cognates_sim_70": 3255,
+        "cognates_exact": 1246,
+        "false_friends_total": 83
+      }
+    },
+    {
+      "source": "es",
       "target": "nl",
       "file": "es-nl.json",
       "top_n": 5000,
@@ -89,6 +264,71 @@
         "cognates_sim_70": 1606,
         "cognates_exact": 745,
         "false_friends_total": 60
+      }
+    },
+    {
+      "source": "es",
+      "target": "pt",
+      "file": "es-pt.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 4363,
+        "cognates_sim_70": 4009,
+        "cognates_exact": 2349,
+        "false_friends_total": 79
+      }
+    },
+    {
+      "source": "fr",
+      "target": "de",
+      "file": "fr-de.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 2075,
+        "cognates_sim_70": 1720,
+        "cognates_exact": 1054,
+        "false_friends_total": 76
+      }
+    },
+    {
+      "source": "fr",
+      "target": "en",
+      "file": "fr-en.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3380,
+        "cognates_sim_70": 2916,
+        "cognates_exact": 1688,
+        "false_friends_total": 200
+      }
+    },
+    {
+      "source": "fr",
+      "target": "es",
+      "file": "fr-es.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3571,
+        "cognates_sim_70": 2758,
+        "cognates_exact": 741,
+        "false_friends_total": 91
+      }
+    },
+    {
+      "source": "fr",
+      "target": "it",
+      "file": "fr-it.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3670,
+        "cognates_sim_70": 2644,
+        "cognates_exact": 702,
+        "false_friends_total": 83
       }
     },
     {
@@ -105,6 +345,58 @@
       }
     },
     {
+      "source": "fr",
+      "target": "pt",
+      "file": "fr-pt.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3656,
+        "cognates_sim_70": 2742,
+        "cognates_exact": 818,
+        "false_friends_total": 103
+      }
+    },
+    {
+      "source": "it",
+      "target": "de",
+      "file": "it-de.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 1912,
+        "cognates_sim_70": 1519,
+        "cognates_exact": 859,
+        "false_friends_total": 45
+      }
+    },
+    {
+      "source": "it",
+      "target": "en",
+      "file": "it-en.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3285,
+        "cognates_sim_70": 2623,
+        "cognates_exact": 1203,
+        "false_friends_total": 187
+      }
+    },
+    {
+      "source": "it",
+      "target": "es",
+      "file": "it-es.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3846,
+        "cognates_sim_70": 3184,
+        "cognates_exact": 1167,
+        "false_friends_total": 107
+      }
+    },
+    {
       "source": "it",
       "target": "fr",
       "file": "it-fr.json",
@@ -115,6 +407,71 @@
         "cognates_sim_70": 2572,
         "cognates_exact": 656,
         "false_friends_total": 110
+      }
+    },
+    {
+      "source": "it",
+      "target": "nl",
+      "file": "it-nl.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 2246,
+        "cognates_sim_70": 1627,
+        "cognates_exact": 800,
+        "false_friends_total": 60
+      }
+    },
+    {
+      "source": "it",
+      "target": "pt",
+      "file": "it-pt.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3844,
+        "cognates_sim_70": 3061,
+        "cognates_exact": 1322,
+        "false_friends_total": 93
+      }
+    },
+    {
+      "source": "nl",
+      "target": "de",
+      "file": "nl-de.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3177,
+        "cognates_sim_70": 2239,
+        "cognates_exact": 1009,
+        "false_friends_total": 153
+      }
+    },
+    {
+      "source": "nl",
+      "target": "en",
+      "file": "nl-en.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 2906,
+        "cognates_sim_70": 2448,
+        "cognates_exact": 1507,
+        "false_friends_total": 200
+      }
+    },
+    {
+      "source": "nl",
+      "target": "es",
+      "file": "nl-es.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 2383,
+        "cognates_sim_70": 1750,
+        "cognates_exact": 587,
+        "false_friends_total": 106
       }
     },
     {
@@ -131,6 +488,71 @@
       }
     },
     {
+      "source": "nl",
+      "target": "it",
+      "file": "nl-it.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 2381,
+        "cognates_sim_70": 1695,
+        "cognates_exact": 619,
+        "false_friends_total": 102
+      }
+    },
+    {
+      "source": "nl",
+      "target": "pt",
+      "file": "nl-pt.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 2463,
+        "cognates_sim_70": 1793,
+        "cognates_exact": 693,
+        "false_friends_total": 101
+      }
+    },
+    {
+      "source": "pt",
+      "target": "de",
+      "file": "pt-de.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 1891,
+        "cognates_sim_70": 1476,
+        "cognates_exact": 862,
+        "false_friends_total": 54
+      }
+    },
+    {
+      "source": "pt",
+      "target": "en",
+      "file": "pt-en.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3347,
+        "cognates_sim_70": 2656,
+        "cognates_exact": 1307,
+        "false_friends_total": 200
+      }
+    },
+    {
+      "source": "pt",
+      "target": "es",
+      "file": "pt-es.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 4240,
+        "cognates_sim_70": 3868,
+        "cognates_exact": 2272,
+        "false_friends_total": 102
+      }
+    },
+    {
       "source": "pt",
       "target": "fr",
       "file": "pt-fr.json",
@@ -141,6 +563,32 @@
         "cognates_sim_70": 2593,
         "cognates_exact": 679,
         "false_friends_total": 137
+      }
+    },
+    {
+      "source": "pt",
+      "target": "it",
+      "file": "pt-it.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 3789,
+        "cognates_sim_70": 3005,
+        "cognates_exact": 1238,
+        "false_friends_total": 114
+      }
+    },
+    {
+      "source": "pt",
+      "target": "nl",
+      "file": "pt-nl.json",
+      "top_n": 5000,
+      "stats": {
+        "target_vocab_size": 5000,
+        "cognates_total": 2198,
+        "cognates_sim_70": 1618,
+        "cognates_exact": 816,
+        "false_friends_total": 65
       }
     }
   ]

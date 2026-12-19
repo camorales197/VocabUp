@@ -70,6 +70,43 @@ def build_batch(
         )
 
 
+@app.command("build-all")
+def build_all(
+    langs: str = typer.Option(
+        "es,fr,en,it,pt,de,nl",
+        "--langs",
+        "-l",
+        help="Comma-separated language codes to build all directed pairs for",
+    ),
+    top_n: int = typer.Option(5000, "--top-n", "-n", help="Number of top target lemmas"),
+    skip_existing: bool = typer.Option(
+        False, "--skip-existing", help="Skip pairs whose output JSON already exists"
+    ),
+    output_dir: Path = typer.Option(Path("docs/data"), "--output-dir", "-o"),
+    cache_dir: Path = typer.Option(Path(".cache"), "--cache-dir"),
+) -> None:
+    """Build all N*(N-1) directed pairs for a set of languages."""
+    cfg = PipelineConfig(top_n=top_n, output_dir=output_dir, cache_dir=cache_dir)
+    emb_store = EmbeddingStore(cfg.embedding_model, cfg.cache_dir)
+    lang_list = [s.strip().lower() for s in langs.split(",") if s.strip()]
+    pairs = [(s, t) for t in lang_list for s in lang_list if s != t]
+
+    typer.echo(f"Building {len(pairs)} directed pairs across {len(lang_list)} languages...")
+    for idx, (src, tgt) in enumerate(pairs, start=1):
+        out_path = output_dir / f"{src}-{tgt}.json"
+        if skip_existing and out_path.exists():
+            typer.echo(f"[{idx}/{len(pairs)}] Skipping existing {src} -> {tgt}")
+            continue
+        typer.echo(f"[{idx}/{len(pairs)}] Building {src} -> {tgt}...")
+        payload = build_pair(src, tgt, config=cfg, embeddings=emb_store)
+        stats = payload["meta"]["stats"]
+        typer.echo(
+            f"  -> {stats['cognates_total']} cognates "
+            f"({stats['cognates_sim_70']} >= 0.70), "
+            f"{stats['false_friends_total']} false friends."
+        )
+
+
 @app.command()
 def inspect(
     sources: str = typer.Option("es,en", "--sources", "-s", help="Comma-separated source languages"),

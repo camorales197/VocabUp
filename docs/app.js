@@ -389,8 +389,8 @@ function renderLanguageControls() {
   if (["es", "en", "it", "pt"].every((s) => sources.includes(s))) {
     presets.push({ label: `ES + EN + IT + PT → ${state.target.toUpperCase()}`, sources: ["es", "en", "it", "pt"] });
   }
-  if (["es", "en", "it", "pt", "nl"].every((s) => sources.includes(s))) {
-    presets.push({ label: `All 5 → ${state.target.toUpperCase()}`, sources: ["es", "en", "it", "pt", "nl"] });
+  if (sources.length >= 4) {
+    presets.push({ label: `All ${sources.length} → ${state.target.toUpperCase()}`, sources: [...sources] });
   }
 
   el.presetButtons.innerHTML = "";
