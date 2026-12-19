@@ -1,0 +1,101 @@
+name: Daily Study Digest
+
+on:
+  schedule:
+    # Runs every day at 07:00 UTC (08:00 CET / 09:00 CEST)
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+    inputs:
+      day_number:
+        description: "Optional day number override (leave blank for automatic date-based day)"
+        required: false
+        default: ""
+
+permissions:
+  issues: write
+
+jobs:
+  post-digests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Add more entries here to spin up additional language-specific digest issues!
+        digest:
+          - id: "fr-from-es-en-it-pt"
+            sources: "es,en,it,pt"
+            target: "fr"
+            title: "🇫🇷 Daily French Study Digest (from 🇪🇸 ES + 🇬🇧 EN + 🇮🇹 IT + 🇵🇹 PT)"
+            label: "daily-digest"
+            cognates: 10
+            false_friends: 2
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate digest markdown
+        id: gen
+        env:
+          SOURCES: ${{ matrix.digest.sources }}
+          TARGET: ${{ matrix.digest.target }}
+          COGNATES: ${{ matrix.digest.cognates }}
+          FALSE_FRIENDS: ${{ matrix.digest.false_friends }}
+          DAY_OVERRIDE: ${{ github.event.inputs.day_number }}
+        run: |
+          python3 - <<'EOF'
+          import os
+          from pathlib import Path
+          from vocabup.digest import format_issue_body, generate_digest_markdown
+
+          sources = [s.strip() for s in os.environ["SOURCES"].split(",") if s.strip()]
+          target = os.environ["TARGET"].strip()
+          day_raw = os.environ.get("DAY_OVERRIDE", "").strip()
+          day_num = int(day_raw) if day_raw else None
+
+          comment = generate_digest_markdown(
+              sources=sources,
+              target=target,
+              data_dir=Path("docs/data"),
+              num_cognates=int(os.environ["COGNATES"]),
+              num_false_friends=int(os.environ["FALSE_FRIENDS"]),
+              day_number=day_num,
+          )
+          body = format_issue_body(sources, target)
+
+          Path("/tmp/digest_comment.md").write_text(comment, encoding="utf-8")
+          Path("/tmp/digest_issue_body.md").write_text(body, encoding="utf-8")
+          print(comment)
+          EOF
+
+      - name: Find or create digest issue and post daily comment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_TITLE: ${{ matrix.digest.title }}
+          ISSUE_LABEL: ${{ matrix.digest.label }}
+        run: |
+          # Ensure label exists (ignore error if it already exists)
+          gh label create "$ISSUE_LABEL" --color "2563eb" --description "Automated daily vocabulary study digest" || true
+
+          ISSUE_NUM=$(gh issue list \
+            --state open \
+            --label "$ISSUE_LABEL" \
+            --json number,title \
+            --jq ".[] | select(.title == env.ISSUE_TITLE) | .number" | head -n 1)
+
+          if [ -z "$ISSUE_NUM" ]; then
+            echo "Creating new digest issue: $ISSUE_TITLE"
+            ISSUE_URL=$(gh issue create \
+              --title "$ISSUE_TITLE" \
+              --label "$ISSUE_LABEL" \
+              --body-file /tmp/digest_issue_body.md)
+            ISSUE_NUM=$(basename "$ISSUE_URL")
+          fi
+
+          echo "Posting daily digest comment to issue #$ISSUE_NUM"
+          gh issue comment "$ISSUE_NUM" --body-file /tmp/digest_comment.md
