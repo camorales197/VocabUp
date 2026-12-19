@@ -781,18 +781,38 @@ function renderFlashcard() {
   }
 
   const card = deck[index];
+  const tgtInfo = langInfo(state.target);
   el.fcDeckTitle.textContent = title;
   el.fcCounter.textContent = `${index + 1} / ${deck.length}`;
   el.fcProgressFill.style.width = `${Math.round(((index + 1) / deck.length) * 100)}%`;
 
   const freq = freqLabel(card.rank);
-  el.fcFreqBadge.textContent = `${freq.text} · #${card.rank}`;
-  el.fcFreqBadge.className = `freq-tag ${freq.cls}`;
+  const audioWrap = el.btnFcAudio.parentElement;
 
-  el.fcTargetWord.innerHTML =
-    patternHint && flipped
-      ? highlightSuffix(card.tgt, patternHint.tSuf)
-      : escapeHtml(card.tgt);
+  if (patternHint) {
+    // Pattern Pack mode: show the word in the KNOWN language first so the learner
+    // actively applies the pattern rule to guess the target-language word!
+    const srcInfo = langInfo(patternHint.src);
+    const matchingBridge =
+      card.bridges.find((b) => b.lang === patternHint.src) || card.best;
+
+    el.fcFreqBadge.textContent = `${srcInfo.flag} ${srcInfo.name} · ${freq.text}`;
+    el.fcFreqBadge.className = `freq-tag ${freq.cls}`;
+
+    // Hide target-language audio until the answer is revealed (no spoilers!)
+    if (audioWrap) audioWrap.classList.toggle("hidden", !flipped);
+
+    el.fcTargetWord.innerHTML = highlightSuffix(matchingBridge.src, patternHint.sSuf);
+    el.fcFlipHint.textContent = `How would you say this in ${tgtInfo.flag} ${tgtInfo.name}? (Tap or Space)`;
+  } else {
+    // Daily 10 mode: show target-language word first for recognition
+    el.fcFreqBadge.textContent = `${freq.text} · #${card.rank}`;
+    el.fcFreqBadge.className = `freq-tag ${freq.cls}`;
+    if (audioWrap) audioWrap.classList.remove("hidden");
+
+    el.fcTargetWord.innerHTML = escapeHtml(card.tgt);
+    el.fcFlipHint.textContent = "Tap card or press Space to reveal";
+  }
 
   el.fcFlipHint.classList.toggle("hidden", flipped);
   el.fcBack.classList.toggle("hidden", !flipped);
@@ -800,26 +820,27 @@ function renderFlashcard() {
   el.fcRateRow.classList.toggle("hidden", !flipped);
 
   if (flipped) {
-    el.fcBridges.innerHTML = card.bridges
-      .map((b, idx) => {
-        const info = langInfo(b.lang);
-        const cls = idx === 0 ? "bridge-pill primary" : "bridge-pill";
-        const wordHtml =
-          patternHint && b.lang === patternHint.src
-            ? highlightSuffix(b.src, patternHint.sSuf)
-            : escapeHtml(b.src);
-        return `<span class="${cls}" style="--lang-color:${info.color}">
-          <span class="flag-icon">${info.flag}</span>
-          <span class="lang-code">${escapeHtml(b.lang)}</span>
-          <span>${wordHtml}</span>
-        </span>`;
-      })
-      .join("");
-
     if (patternHint) {
-      el.fcPatternTip.textContent = `💡 Pattern shortcut: ${langInfo(patternHint.src).flag} ${patternHint.label} ${langInfo(state.target).flag}`;
+      const srcInfo = langInfo(patternHint.src);
+      el.fcBridges.innerHTML = `
+        <div class="fc-pattern-answer">
+          <span class="fc-answer-lang">${tgtInfo.flag} ${escapeHtml(tgtInfo.name)}</span>
+          <span class="fc-answer-word">${highlightSuffix(card.tgt, patternHint.tSuf)}</span>
+        </div>`;
+      el.fcPatternTip.textContent = `💡 Pattern rule: ${srcInfo.flag} ${patternHint.label} ${tgtInfo.flag}`;
       el.fcPatternTip.classList.remove("hidden");
     } else {
+      el.fcBridges.innerHTML = card.bridges
+        .map((b, idx) => {
+          const info = langInfo(b.lang);
+          const cls = idx === 0 ? "bridge-pill primary" : "bridge-pill";
+          return `<span class="${cls}" style="--lang-color:${info.color}">
+            <span class="flag-icon">${info.flag}</span>
+            <span class="lang-code">${escapeHtml(b.lang)}</span>
+            <span>${escapeHtml(b.src)}</span>
+          </span>`;
+        })
+        .join("");
       el.fcPatternTip.classList.add("hidden");
     }
   }

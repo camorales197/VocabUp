@@ -746,6 +746,28 @@ body {
   gap: 10px;
 }
 
+.fc-pattern-answer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.fc-answer-lang {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.fc-answer-word {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--primary);
+  letter-spacing: -0.02em;
+}
+
 .fc-pattern-tip {
   margin-top: 14px;
   text-align: center;
