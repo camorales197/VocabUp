@@ -1,15 +1,23 @@
 const PAGE_SIZE = 75;
 const STORAGE_KEY = "vocabup_state_v2";
 
-const DEFAULT_FLAGS = {
-  es: "🇪🇸",
-  fr: "🇫🇷",
-  en: "🇬🇧",
-  it: "🇮🇹",
-  pt: "🇵🇹",
-  de: "🇩🇪",
-  nl: "🇳🇱",
+// Crisp inline SVG flags so real colored flags render identically on Windows, macOS, Linux & mobile.
+const FLAG_SVGS = {
+  es: `<svg viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="16" fill="#AA151B"/><rect y="4" width="24" height="8" fill="#F1BF00"/></svg>`,
+  fr: `<svg viewBox="0 0 24 16" aria-hidden="true"><rect width="8" height="16" fill="#002395"/><rect x="8" width="8" height="16" fill="#FFFFFF"/><rect x="16" width="8" height="16" fill="#ED2939"/></svg>`,
+  en: `<svg viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="16" fill="#012169"/><path d="M0,0 L24,16 M24,0 L0,16" stroke="#FFF" stroke-width="3.2"/><path d="M0,0 L24,16 M24,0 L0,16" stroke="#C8102E" stroke-width="1.6"/><path d="M12,0 V16 M0,8 H24" stroke="#FFF" stroke-width="5"/><path d="M12,0 V16 M0,8 H24" stroke="#C8102E" stroke-width="3"/></svg>`,
+  it: `<svg viewBox="0 0 24 16" aria-hidden="true"><rect width="8" height="16" fill="#009246"/><rect x="8" width="8" height="16" fill="#FFFFFF"/><rect x="16" width="8" height="16" fill="#CE2B37"/></svg>`,
+  pt: `<svg viewBox="0 0 24 16" aria-hidden="true"><rect width="9.6" height="16" fill="#006600"/><rect x="9.6" width="14.4" height="16" fill="#FF0000"/><circle cx="9.6" cy="8" r="3" fill="#FFCC00"/></svg>`,
+  de: `<svg viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="5.34" fill="#000000"/><rect y="5.33" width="24" height="5.34" fill="#DD0000"/><rect y="10.66" width="24" height="5.34" fill="#FFCE00"/></svg>`,
+  nl: `<svg viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="5.34" fill="#AE1C28"/><rect y="5.33" width="24" height="5.34" fill="#FFFFFF"/><rect y="10.66" width="24" height="5.34" fill="#21468B"/></svg>`,
 };
+
+function flagSvg(code, large = false) {
+  const svg = FLAG_SVGS[code];
+  const cls = large ? "flag-svg flag-svg-lg" : "flag-svg";
+  if (!svg) return `<span class="flag-icon">🌐</span>`;
+  return `<span class="flag-icon">${svg.replace("<svg ", `<svg class="${cls}" `)}</span>`;
+}
 
 const SPEECH_LOCALES = {
   fr: "fr-FR",
@@ -70,9 +78,10 @@ const PATTERN_RULES = [
 const state = {
   manifest: null,
   pairCache: new Map(),
-  view: "today", // "today" | "packs" | "quiz" | "explorer"
+  view: "setup", // "setup" | "today" | "packs" | "quiz" | "explorer"
   target: "fr",
   sources: ["es", "en"],
+  dailyGoal: 10,
 
   // Merged datasets
   topN: 5000,
@@ -89,7 +98,7 @@ const state = {
   hideLearned: false,
   showAdvancedCols: false,
   search: "",
-  activePackFilter: null, // { id, title, words: Set<string> }
+  activePackFilter: null,
   page: 1,
   sortCognates: { key: "roi", dir: "desc" },
   sortFF: { key: "danger", dir: "desc" },
@@ -128,12 +137,21 @@ const el = {
   targetSelect: document.getElementById("target-select"),
   sourceChips: document.getElementById("source-chips"),
   presetButtons: document.getElementById("preset-buttons"),
+  btnOpenSetup: document.getElementById("btn-open-setup"),
   headerStreak: document.getElementById("header-streak"),
   headerLearned: document.getElementById("header-learned"),
   globalStatus: document.getElementById("global-status"),
 
+  // Setup Landing Page
+  setupTargetGrid: document.getElementById("setup-target-grid"),
+  setupSourceGrid: document.getElementById("setup-source-grid"),
+  setupGoalPills: document.getElementById("setup-goal-pills"),
+  setupSummary: document.getElementById("setup-summary"),
+  btnSetupStart: document.getElementById("btn-setup-start"),
+
   // Views
   views: {
+    setup: document.getElementById("view-setup"),
     today: document.getElementById("view-today"),
     packs: document.getElementById("view-packs"),
     quiz: document.getElementById("view-quiz"),
@@ -270,7 +288,8 @@ function loadProgress() {
     // Ignore storage errors
   }
   return {
-    prefs: { target: "fr", sources: ["es", "en"] },
+    onboarded: false,
+    prefs: { target: "fr", sources: ["es", "en"], dailyGoal: 10 },
     streak: { count: 0, lastDate: null },
     byTarget: {},
   };
@@ -348,14 +367,15 @@ function markWordTricky(word) {
 function langInfo(code) {
   const fromManifest = state.manifest?.languages?.[code];
   if (fromManifest) {
-    return { ...fromManifest, flag: fromManifest.flag || DEFAULT_FLAGS[code] || "🌐" };
+    return { ...fromManifest, flag: flagSvg(code), flagLg: flagSvg(code, true) };
   }
   return {
     code,
     name: code.toUpperCase(),
     native_name: code.toUpperCase(),
     color: "#64748b",
-    flag: DEFAULT_FLAGS[code] || "🌐",
+    flag: flagSvg(code),
+    flagLg: flagSvg(code, true),
   };
 }
 
@@ -528,7 +548,7 @@ function buildPatternPacks() {
   state.packs = packs;
 }
 
-/* ==================== NAVIGATION & HEADER ==================== */
+/* ==================== NAVIGATION, SETUP & HEADER ==================== */
 function setView(viewName) {
   state.view = viewName;
   for (const [key, section] of Object.entries(el.views)) {
@@ -538,14 +558,14 @@ function setView(viewName) {
     btn.classList.toggle("active", btn.dataset.view === viewName);
   });
 
-  // Close flashcard session when leaving Today
   if (viewName !== "today" && state.fc.active) {
     state.fc.active = false;
     el.fcSession.classList.add("hidden");
     el.todayHub.classList.remove("hidden");
   }
 
-  if (viewName === "today") renderTodayHub();
+  if (viewName === "setup") renderSetupView();
+  else if (viewName === "today") renderTodayHub();
   else if (viewName === "packs") renderPacksView();
   else if (viewName === "quiz") {
     if (state.quiz.rounds.length === 0) startQuiz();
@@ -553,6 +573,75 @@ function setView(viewName) {
     applyFiltersAndSort();
     renderExplorerTable();
   }
+}
+
+function renderSetupView() {
+  const targets = availableTargets();
+  el.setupTargetGrid.innerHTML = "";
+  for (const code of targets) {
+    const info = langInfo(code);
+    const active = code === state.target;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `lang-select-card ${active ? "active" : ""}`;
+    btn.style.setProperty("--card-color", info.color);
+    btn.innerHTML = `
+      ${info.flagLg}
+      <span class="lang-select-names">
+        <span class="lang-select-name">${escapeHtml(info.name)}</span>
+        <span class="lang-select-native">${escapeHtml(info.native_name)}</span>
+      </span>
+      <span class="lang-select-check">✓</span>
+    `;
+    btn.addEventListener("click", () => {
+      state.target = code;
+      const avail = availableSourcesForTarget(code);
+      state.sources = state.sources.filter((s) => avail.includes(s));
+      if (state.sources.length === 0 && avail.length > 0) state.sources = [avail[0]];
+      renderSetupView();
+      renderLanguageControls();
+    });
+    el.setupTargetGrid.appendChild(btn);
+  }
+
+  const sources = availableSourcesForTarget(state.target);
+  el.setupSourceGrid.innerHTML = "";
+  for (const code of sources) {
+    const info = langInfo(code);
+    const active = state.sources.includes(code);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `lang-select-card ${active ? "active" : ""}`;
+    btn.style.setProperty("--card-color", info.color);
+    btn.innerHTML = `
+      ${info.flagLg}
+      <span class="lang-select-names">
+        <span class="lang-select-name">${escapeHtml(info.name)}</span>
+        <span class="lang-select-native">${escapeHtml(info.native_name)}</span>
+      </span>
+      <span class="lang-select-check">✓</span>
+    `;
+    btn.addEventListener("click", () => {
+      if (state.sources.includes(code)) {
+        if (state.sources.length === 1) return;
+        state.sources = state.sources.filter((s) => s !== code);
+      } else {
+        state.sources = [...state.sources, code];
+      }
+      renderSetupView();
+      renderLanguageControls();
+    });
+    el.setupSourceGrid.appendChild(btn);
+  }
+
+  el.setupGoalPills.querySelectorAll(".goal-pill").forEach((pill) => {
+    pill.classList.toggle("active", Number(pill.dataset.goal) === state.dailyGoal);
+  });
+
+  const tgtInfo = langInfo(state.target);
+  const srcHtml = state.sources.map((s) => langInfo(s).flag).join(" + ");
+  el.setupSummary.innerHTML = `${srcHtml} → ${tgtInfo.flag} <strong>${escapeHtml(tgtInfo.name)}</strong>`;
+  el.btnSetupStart.textContent = `Start Learning ${tgtInfo.name} →`;
 }
 
 function renderHeaderProgress() {
@@ -564,13 +653,13 @@ function renderHeaderProgress() {
 function renderLanguageControls() {
   const tgtInfo = langInfo(state.target);
   const srcFlags = state.sources.map((s) => langInfo(s).flag).join(" + ") || "None";
-  el.langPillText.textContent = `${srcFlags} → ${tgtInfo.flag}`;
+  el.langPillText.innerHTML = `${srcFlags} <span>→</span> ${tgtInfo.flag}`;
 
   const targets = availableTargets();
   el.targetSelect.innerHTML = targets
     .map((code) => {
       const info = langInfo(code);
-      return `<option value="${escapeHtml(code)}" ${code === state.target ? "selected" : ""}>${info.flag} ${escapeHtml(info.name)} (${escapeHtml(info.native_name)})</option>`;
+      return `<option value="${escapeHtml(code)}" ${code === state.target ? "selected" : ""}>${escapeHtml(info.name)} (${escapeHtml(info.native_name)})</option>`;
     })
     .join("");
 
@@ -583,24 +672,24 @@ function renderLanguageControls() {
     btn.type = "button";
     btn.className = `lang-chip ${active ? "active" : ""}`;
     btn.style.setProperty("--chip-color", info.color);
-    btn.innerHTML = `<span class="flag-icon">${info.flag}</span>${escapeHtml(info.name)}`;
+    btn.innerHTML = `${info.flag}${escapeHtml(info.name)}`;
     btn.addEventListener("click", () => toggleSource(code));
     el.sourceChips.appendChild(btn);
   }
 
-  const tgtLabel = `${tgtInfo.flag} ${state.target.toUpperCase()}`;
-  const fmtSrc = (codes) => codes.map((c) => `${langInfo(c).flag}`).join("+");
+  const tgtBadge = `${tgtInfo.flag} ${state.target.toUpperCase()}`;
+  const fmtSrc = (codes) => codes.map((c) => langInfo(c).flag).join("+");
   const presets = [];
-  if (sources.includes("es")) presets.push({ label: `${fmtSrc(["es"])} → ${tgtLabel}`, sources: ["es"] });
-  if (sources.includes("en")) presets.push({ label: `${fmtSrc(["en"])} → ${tgtLabel}`, sources: ["en"] });
+  if (sources.includes("es")) presets.push({ html: `${fmtSrc(["es"])} → ${tgtBadge}`, sources: ["es"] });
+  if (sources.includes("en")) presets.push({ html: `${fmtSrc(["en"])} → ${tgtBadge}`, sources: ["en"] });
   if (sources.includes("es") && sources.includes("en")) {
-    presets.push({ label: `${fmtSrc(["es", "en"])} → ${tgtLabel}`, sources: ["es", "en"] });
+    presets.push({ html: `${fmtSrc(["es", "en"])} → ${tgtBadge}`, sources: ["es", "en"] });
   }
   if (["es", "en", "it", "pt"].every((s) => sources.includes(s))) {
-    presets.push({ label: `${fmtSrc(["es", "en", "it", "pt"])} → ${tgtLabel}`, sources: ["es", "en", "it", "pt"] });
+    presets.push({ html: `${fmtSrc(["es", "en", "it", "pt"])} → ${tgtBadge}`, sources: ["es", "en", "it", "pt"] });
   }
   if (sources.length >= 4) {
-    presets.push({ label: `🌐 All ${sources.length} → ${tgtLabel}`, sources: [...sources] });
+    presets.push({ html: `🌐 All ${sources.length} → ${tgtBadge}`, sources: [...sources] });
   }
 
   el.presetButtons.innerHTML = "";
@@ -610,7 +699,7 @@ function renderLanguageControls() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `preset-btn ${activeKey === presetKey ? "active" : ""}`;
-    btn.textContent = preset.label;
+    btn.innerHTML = preset.html;
     btn.addEventListener("click", () => {
       state.sources = [...preset.sources];
       saveLanguagePrefs();
@@ -621,13 +710,17 @@ function renderLanguageControls() {
 }
 
 function saveLanguagePrefs() {
-  state.progress.prefs = { target: state.target, sources: [...state.sources] };
+  state.progress.prefs = {
+    target: state.target,
+    sources: [...state.sources],
+    dailyGoal: state.dailyGoal,
+  };
   saveProgress();
 }
 
 function toggleSource(code) {
   if (state.sources.includes(code)) {
-    if (state.sources.length === 1) return; // keep at least 1 source selected
+    if (state.sources.length === 1) return;
     state.sources = state.sources.filter((s) => s !== code);
   } else {
     state.sources = [...state.sources, code];
@@ -636,8 +729,8 @@ function toggleSource(code) {
   reloadData();
 }
 
-/* ==================== TODAY HUB & DAILY 10 ENGINE ==================== */
-function pickDailyDeck(count = 10) {
+/* ==================== TODAY HUB & DAILY ENGINE ==================== */
+function pickDailyDeck(count = state.dailyGoal) {
   const tp = getTargetProgress();
   const learnedSet = new Set(tp.learned);
   const trickySet = new Set(tp.tricky);
@@ -656,7 +749,6 @@ function pickDailyDeck(count = 10) {
       isTricky: trickySet.has(item.tgt),
     }));
 
-  // Prioritize tricky words first, then highest ROI
   candidates.sort((a, b) => {
     if (a.isTricky !== b.isTricky) return a.isTricky ? -1 : 1;
     return b.roi - a.roi || a.rank - b.rank;
@@ -668,15 +760,16 @@ function pickDailyDeck(count = 10) {
 function renderTodayHub() {
   const tgtInfo = langInfo(state.target);
   const tp = getTargetProgress();
-  const deck = pickDailyDeck(10);
+  const goal = state.dailyGoal || 10;
+  const deck = pickDailyDeck(goal);
 
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   el.todayGreeting.textContent = `${greet}! Ready for 2 minutes of ${tgtInfo.name}?`;
-  el.todaySubtitle.textContent = `Unlocking ${tgtInfo.flag} ${tgtInfo.name} using ${state.sources.map((s) => `${langInfo(s).flag} ${langInfo(s).name}`).join(" + ")}.`;
+  el.todaySubtitle.innerHTML = `Unlocking ${tgtInfo.flag} ${escapeHtml(tgtInfo.name)} using ${state.sources.map((s) => `${langInfo(s).flag} ${escapeHtml(langInfo(s).name)}`).join(" + ")}.`;
 
-  el.todayDailyBadge.textContent = `${Math.min(tp.todayCount, 10)} / 10 today`;
-  el.btnStartDaily.textContent = tp.todayCount >= 10 ? "▶ Practice 10 More Words" : "▶ Start Today's 10";
+  el.todayDailyBadge.textContent = `${Math.min(tp.todayCount, goal)} / ${goal} today`;
+  el.btnStartDaily.textContent = tp.todayCount >= goal ? `▶ Practice ${goal} More Words` : `▶ Start Today's ${goal}`;
 
   el.todayPreviewWords.innerHTML =
     deck.length > 0
@@ -688,19 +781,17 @@ function renderTodayHub() {
       : `<span class="muted">You've mastered all top near-cognates for these languages!</span>`;
 
   el.todayTrickyHint.textContent =
-    tp.tricky.length > 0 ? `Includes ${Math.min(tp.tricky.length, 10)} tricky word(s) to review.` : "";
+    tp.tricky.length > 0 ? `Includes ${Math.min(tp.tricky.length, goal)} tricky word(s) to review.` : "";
 
-  // Quiz card summary
   el.todayQuizDesc.textContent = `10 fast rounds mixing real cognates and ${state.mergedFalseFriends.length} high-confidence ${tgtInfo.name} traps.`;
 
-  // Pattern of the Day card
   if (state.packs.length > 0) {
     const dayIdx = new Date().getDate() % state.packs.length;
     const pack = state.packs[dayIdx];
     const sInfo = langInfo(pack.src);
-    el.todayPackTitle.textContent = `${sInfo.flag} ${pack.label} (${tgtInfo.flag})`;
+    el.todayPackTitle.innerHTML = `${sInfo.flag} ${escapeHtml(pack.label)} ${tgtInfo.flag}`;
     const ex = pack.words[0];
-    el.todayPackDesc.innerHTML = `Unlocks <strong>${pack.words.length}</strong> ${tgtInfo.name} words — e.g., ${highlightSuffix(ex.bridge.src, pack.sSuf)} → ${highlightSuffix(ex.item.tgt, pack.tSuf)}.`;
+    el.todayPackDesc.innerHTML = `Unlocks <strong>${pack.words.length}</strong> ${escapeHtml(tgtInfo.name)} words — e.g., ${highlightSuffix(ex.bridge.src, pack.sSuf)} → ${highlightSuffix(ex.item.tgt, pack.tSuf)}.`;
     el.btnTodayPack.disabled = false;
     el.btnTodayPack.onclick = () => startPackFlashcards(pack);
   } else {
@@ -709,10 +800,9 @@ function renderTodayHub() {
     el.btnTodayPack.disabled = true;
   }
 
-  // Head Start coverage bar
   const unlocked = state.mergedCognates.filter((c) => c.best.form_sim >= 0.70);
   const pct = state.topN > 0 ? ((100 * unlocked.length) / state.topN).toFixed(1) : "0.0";
-  el.headstartLabel.textContent = `Your ${tgtInfo.flag} ${tgtInfo.name} Head Start`;
+  el.headstartLabel.innerHTML = `Your ${tgtInfo.flag} ${escapeHtml(tgtInfo.name)} Head Start`;
   el.headstartNumbers.textContent = `${unlocked.length.toLocaleString()} / ${state.topN.toLocaleString()} words (${pct}%) · ${tp.learned.length} mastered`;
 
   const counts = new Map(state.sources.map((s) => [s, 0]));
@@ -782,7 +872,7 @@ function renderFlashcard() {
 
   const card = deck[index];
   const tgtInfo = langInfo(state.target);
-  el.fcDeckTitle.textContent = title;
+  el.fcDeckTitle.innerHTML = title;
   el.fcCounter.textContent = `${index + 1} / ${deck.length}`;
   el.fcProgressFill.style.width = `${Math.round(((index + 1) / deck.length) * 100)}%`;
 
@@ -796,14 +886,14 @@ function renderFlashcard() {
     const matchingBridge =
       card.bridges.find((b) => b.lang === patternHint.src) || card.best;
 
-    el.fcFreqBadge.textContent = `${srcInfo.flag} ${srcInfo.name} · ${freq.text}`;
+    el.fcFreqBadge.innerHTML = `${srcInfo.flag} ${escapeHtml(srcInfo.name)} · ${freq.text}`;
     el.fcFreqBadge.className = `freq-tag ${freq.cls}`;
 
     // Hide target-language audio until the answer is revealed (no spoilers!)
     if (audioWrap) audioWrap.classList.toggle("hidden", !flipped);
 
     el.fcTargetWord.innerHTML = highlightSuffix(matchingBridge.src, patternHint.sSuf);
-    el.fcFlipHint.textContent = `How would you say this in ${tgtInfo.flag} ${tgtInfo.name}? (Tap or Space)`;
+    el.fcFlipHint.innerHTML = `How would you say this in ${tgtInfo.flag} ${escapeHtml(tgtInfo.name)}? (Tap or Space)`;
   } else {
     // Daily 10 mode: show target-language word first for recognition
     el.fcFreqBadge.textContent = `${freq.text} · #${card.rank}`;
@@ -827,7 +917,7 @@ function renderFlashcard() {
           <span class="fc-answer-lang">${tgtInfo.flag} ${escapeHtml(tgtInfo.name)}</span>
           <span class="fc-answer-word">${highlightSuffix(card.tgt, patternHint.tSuf)}</span>
         </div>`;
-      el.fcPatternTip.textContent = `💡 Pattern rule: ${srcInfo.flag} ${patternHint.label} ${tgtInfo.flag}`;
+      el.fcPatternTip.innerHTML = `💡 Pattern rule: ${srcInfo.flag} ${escapeHtml(patternHint.label)} ${tgtInfo.flag}`;
       el.fcPatternTip.classList.remove("hidden");
     } else {
       el.fcBridges.innerHTML = card.bridges
@@ -835,7 +925,7 @@ function renderFlashcard() {
           const info = langInfo(b.lang);
           const cls = idx === 0 ? "bridge-pill primary" : "bridge-pill";
           return `<span class="${cls}" style="--lang-color:${info.color}">
-            <span class="flag-icon">${info.flag}</span>
+            ${info.flag}
             <span class="lang-code">${escapeHtml(b.lang)}</span>
             <span>${escapeHtml(b.src)}</span>
           </span>`;
@@ -887,7 +977,7 @@ function renderPacksView() {
   const tp = getTargetProgress();
   const learnedSet = new Set(tp.learned);
 
-  el.packsSubtitle.textContent = `Learn 1 spelling rule → unlock dozens of ${tgtInfo.flag} ${tgtInfo.name} words at once.`;
+  el.packsSubtitle.innerHTML = `Learn 1 spelling rule → unlock dozens of ${tgtInfo.flag} ${escapeHtml(tgtInfo.name)} words at once.`;
 
   if (state.packs.length === 0) {
     el.packsGrid.innerHTML = `<div class="card status-banner">No suffix pattern packs detected for this language combination yet—try selecting Spanish, English, Italian, Portuguese, or German as a source language!</div>`;
@@ -1027,9 +1117,9 @@ function renderQuizRound() {
   el.quizProgressFill.style.width = `${Math.round(((index + 1) / rounds.length) * 100)}%`;
   el.quizPromptLabel.textContent = `Does this ${tgtInfo.name} word mean what it looks like in ${srcInfo.name}?`;
 
-  el.quizTgtLang.textContent = `${tgtInfo.flag} ${tgtInfo.name}`;
+  el.quizTgtLang.innerHTML = `${tgtInfo.flag} ${escapeHtml(tgtInfo.name)}`;
   el.quizTgtWord.textContent = r.tgt;
-  el.quizSrcLang.textContent = `${srcInfo.flag} ${srcInfo.name}`;
+  el.quizSrcLang.innerHTML = `${srcInfo.flag} ${escapeHtml(srcInfo.name)}`;
   el.quizSrcWord.textContent = r.src;
 
   el.quizFeedback.classList.add("hidden");
@@ -1078,7 +1168,7 @@ function answerQuiz(userGuessedTrue) {
 
     if (r.superpower) {
       const spInfo = langInfo(r.superpower.lang);
-      el.quizFeedbackSuperpower.textContent = `⚡ ${spInfo.flag} ${spInfo.name} saves you here! True friend: "${r.superpower.src}"`;
+      el.quizFeedbackSuperpower.innerHTML = `⚡ ${spInfo.flag} ${escapeHtml(spInfo.name)} saves you here! True friend: "${escapeHtml(r.superpower.src)}"`;
       el.quizFeedbackSuperpower.classList.remove("hidden");
     } else {
       el.quizFeedbackSuperpower.classList.add("hidden");
@@ -1208,7 +1298,7 @@ function renderExplorerTable() {
 
   // Pack filter banner
   if (state.activePackFilter && isCog) {
-    el.explorerPackBannerText.textContent = `Filtered by pattern pack: ${state.activePackFilter.title}`;
+    el.explorerPackBannerText.innerHTML = `Filtered by pattern pack: ${state.activePackFilter.title}`;
     el.explorerPackBanner.classList.remove("hidden");
   } else {
     el.explorerPackBanner.classList.add("hidden");
@@ -1439,7 +1529,28 @@ function wireEvents() {
   });
   el.brandHome.addEventListener("click", (e) => {
     e.preventDefault();
+    setView("setup");
+  });
+
+  // Setup Landing Page controls
+  el.btnOpenSetup.addEventListener("click", () => {
+    el.langPopover.classList.add("hidden");
+    el.langPillBtn.setAttribute("aria-expanded", "false");
+    setView("setup");
+  });
+
+  el.setupGoalPills.querySelectorAll(".goal-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      state.dailyGoal = Number(pill.dataset.goal) || 10;
+      renderSetupView();
+    });
+  });
+
+  el.btnSetupStart.addEventListener("click", async () => {
+    state.progress.onboarded = true;
+    saveLanguagePrefs();
     setView("today");
+    await reloadData();
   });
 
   // Compact Language Popover
@@ -1468,7 +1579,8 @@ function wireEvents() {
 
   // Today Hub CTAs
   el.btnStartDaily.addEventListener("click", () => {
-    startFlashcardSession(pickDailyDeck(10), "Daily 10");
+    const goal = state.dailyGoal || 10;
+    startFlashcardSession(pickDailyDeck(goal), `Daily ${goal}`);
   });
   el.btnTodayQuiz.addEventListener("click", () => {
     setView("quiz");
@@ -1690,6 +1802,7 @@ async function init() {
   if (Array.isArray(state.progress.prefs?.sources) && state.progress.prefs.sources.length > 0) {
     state.sources = state.progress.prefs.sources;
   }
+  if (state.progress.prefs?.dailyGoal) state.dailyGoal = state.progress.prefs.dailyGoal;
 
   try {
     const resp = await fetch("data/manifest.json");
@@ -1702,7 +1815,17 @@ async function init() {
     state.sources = state.sources.filter((s) => availSources.includes(s));
     if (state.sources.length === 0 && availSources.length > 0) state.sources = [availSources[0]];
 
-    await reloadData();
+    renderLanguageControls();
+    renderHeaderProgress();
+
+    if (!state.progress.onboarded) {
+      setView("setup");
+      // Preload default datasets quietly in background so clicking Start Learning is instant
+      reloadData();
+    } else {
+      setView("today");
+      await reloadData();
+    }
   } catch (err) {
     el.globalStatus.textContent = `Could not initialize VocabUp: ${err.message}`;
     el.globalStatus.classList.remove("hidden");

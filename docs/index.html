@@ -27,8 +27,8 @@
 
       <div class="topbar-right">
         <div class="lang-popover-wrap">
-          <button type="button" id="lang-pill-btn" class="lang-pill-btn" aria-expanded="false" aria-controls="lang-popover">
-            <span id="lang-pill-text">🇪🇸 + 🇬🇧 → 🇫🇷</span>
+          <button type="button" id="lang-pill-btn" class="lang-pill-btn" aria-expanded="false" aria-controls="lang-popover" title="Change languages">
+            <span id="lang-pill-text" class="lang-pill-text"></span>
             <span class="caret">▾</span>
           </button>
 
@@ -45,6 +45,11 @@
               <span class="field-label">Quick presets</span>
               <div id="preset-buttons" class="chip-row"></div>
             </div>
+            <div class="popover-footer">
+              <button type="button" id="btn-open-setup" class="btn btn-ghost btn-sm">
+                ⚙ Open full setup page
+              </button>
+            </div>
           </div>
         </div>
 
@@ -59,6 +64,65 @@
 
   <main class="container main-content">
     <div id="global-status" class="status-banner hidden"></div>
+
+    <!-- ==================== VIEW 0: LANDING / SETUP ==================== -->
+    <section id="view-setup" class="app-view hidden">
+      <div class="setup-wrap">
+        <div class="setup-hero">
+          <span class="eyebrow">Welcome to VocabUp</span>
+          <h1 class="setup-title">Learn the vocabulary you almost already know.</h1>
+          <p class="setup-sub">
+            Tell us which language you want to learn and which ones you already speak. We’ll unlock thousands of high-frequency cognates, spelling shortcuts, and false-friend warnings tailored to you.
+          </p>
+        </div>
+
+        <div class="card setup-card">
+          <div class="setup-step">
+            <div class="setup-step-head">
+              <span class="step-num">1</span>
+              <div>
+                <h2 class="setup-step-title">What language are you learning?</h2>
+                <p class="setup-step-sub">Choose your target language.</p>
+              </div>
+            </div>
+            <div id="setup-target-grid" class="lang-card-grid"></div>
+          </div>
+
+          <div class="setup-divider"></div>
+
+          <div class="setup-step">
+            <div class="setup-step-head">
+              <span class="step-num">2</span>
+              <div>
+                <h2 class="setup-step-title">Which languages do you already know?</h2>
+                <p class="setup-step-sub">Select one or more — knowing multiple languages unlocks even more cognates.</p>
+              </div>
+            </div>
+            <div id="setup-source-grid" class="lang-card-grid"></div>
+          </div>
+
+          <div class="setup-divider"></div>
+
+          <div class="setup-step setup-prefs-row">
+            <div>
+              <span class="field-label">Daily flashcard goal</span>
+              <div class="goal-pills" id="setup-goal-pills">
+                <button type="button" class="goal-pill" data-goal="5">5 / day</button>
+                <button type="button" class="goal-pill active" data-goal="10">10 / day</button>
+                <button type="button" class="goal-pill" data-goal="20">20 / day</button>
+              </div>
+            </div>
+
+            <div class="setup-cta-wrap">
+              <div id="setup-summary" class="setup-summary"></div>
+              <button type="button" id="btn-setup-start" class="btn btn-primary btn-lg">
+                Start Learning →
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <!-- ==================== VIEW 1: TODAY ==================== -->
     <section id="view-today" class="app-view">

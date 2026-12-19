@@ -386,8 +386,213 @@ body {
 }
 
 .flag-icon {
-  font-size: 1.05em;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
   line-height: 1;
+}
+
+.flag-svg {
+  width: 18px;
+  height: 13px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.12);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.flag-svg-lg {
+  width: 26px;
+  height: 18px;
+  border-radius: 3px;
+}
+
+.lang-pill-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.popover-footer {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
+
+/* ==================== LANDING / SETUP PAGE ==================== */
+.setup-wrap {
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.setup-hero {
+  text-align: center;
+  margin-bottom: 22px;
+}
+
+.setup-title {
+  margin: 8px 0 10px;
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.setup-sub {
+  margin: 0 auto;
+  max-width: 600px;
+  color: var(--muted);
+  font-size: 0.98rem;
+}
+
+.setup-card {
+  padding: 26px 28px;
+}
+
+.setup-step-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.84rem;
+  font-weight: 800;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.setup-step-title {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
+.setup-step-sub {
+  margin: 2px 0 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.setup-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 22px 0;
+}
+
+.lang-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.lang-select-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: #fff;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+.lang-select-card:hover {
+  border-color: #94a3b8;
+  background: #f8fafc;
+}
+
+.lang-select-card.active {
+  border-color: var(--card-color, var(--primary));
+  background: color-mix(in srgb, var(--card-color, var(--primary)) 10%, white);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--card-color, var(--primary)) 35%, transparent);
+}
+
+.lang-select-names {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.lang-select-name {
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+.lang-select-native {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.lang-select-check {
+  margin-left: auto;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--card-color, var(--primary));
+  opacity: 0;
+}
+
+.lang-select-card.active .lang-select-check {
+  opacity: 1;
+}
+
+.setup-prefs-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.goal-pills {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.goal-pill {
+  padding: 7px 13px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.goal-pill.active {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+}
+
+.setup-cta-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.setup-summary {
+  font-size: 0.86rem;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 /* ==================== TODAY HUB ==================== */
