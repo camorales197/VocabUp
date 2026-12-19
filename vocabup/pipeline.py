@@ -204,6 +204,22 @@ def find_false_friends(
             reverse=True,
         )[:3]
 
+        # Also find what the source lookalike actually means in the target language
+        # so the Quiz and False Friends views can show both sides' real meanings.
+        lookalike_tgt_candidates = sorted(
+            w
+            for w in lexicon.src_to_tgt.get(src_word, ())
+            if zipf_frequency(w, lexicon.tgt) >= config.min_src_zipf
+        )
+        ranked_lookalike_tgt = sorted(
+            lookalike_tgt_candidates,
+            key=lambda w: (
+                lexicon.is_mutual(src_word, w),
+                embeddings.cosine_similarity(lexicon.src, src_word, lexicon.tgt, w),
+            ),
+            reverse=True,
+        )[:3]
+
         danger = round(
             compute_roi_score(t_entry.zipf, form_sim, freq_weight=0.45, sim_weight=0.55)
             * (1.0 - max(0.0, sem_sim)),
@@ -214,6 +230,7 @@ def find_false_friends(
             "tgt": tgt_word,
             "lookalike_src": src_word,
             "actual_src": ranked_actual,
+            "lookalike_tgt": ranked_lookalike_tgt,
             "rank": t_entry.rank,
             "zipf": t_entry.zipf,
             "src_zipf": s_entry.zipf,

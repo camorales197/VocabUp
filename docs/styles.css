@@ -849,6 +849,22 @@ body {
   color: var(--text);
 }
 
+.meaning-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.meaning-line {
+  font-size: 0.9rem;
+}
+
+.meaning-sub {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
 .feedback-superpower {
   margin-top: 8px;
   display: inline-flex;

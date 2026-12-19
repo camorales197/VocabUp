@@ -955,6 +955,7 @@ function startQuiz() {
       src: ff.lookalike_src,
       srcLang: ff.source_lang,
       actualMeaning: ff.actual_src.join(", "),
+      lookalikeMeaning: (ff.lookalike_tgt || []).join(", "),
       superpower: ff.true_friend_bridges?.[0] || null,
     })),
     ...truePool.map((c) => ({
@@ -963,6 +964,7 @@ function startQuiz() {
       src: c.best.src,
       srcLang: c.best.lang,
       actualMeaning: c.bridges.map((b) => `${langInfo(b.lang).flag} ${b.src}`).join(" · "),
+      lookalikeMeaning: "",
       superpower: null,
     })),
   ]);
@@ -1034,13 +1036,24 @@ function answerQuiz(userGuessedTrue) {
     el.quizFeedbackVerdict.textContent = isCorrect
       ? "✅ Spot on! It's a True Friend."
       : "❌ Actually, it's a True Friend!";
-    el.quizFeedbackDetail.innerHTML = `${tgtInfo.flag} <strong>${escapeHtml(r.tgt)}</strong> means <strong>${escapeHtml(r.src)}</strong> (${r.actualMeaning}).`;
+    el.quizFeedbackDetail.innerHTML = `
+      <div class="meaning-pair">
+        <div class="meaning-line">${tgtInfo.flag} <strong>${escapeHtml(r.tgt)}</strong> ↔ ${srcInfo.flag} <strong>${escapeHtml(r.src)}</strong></div>
+        <div class="meaning-sub">Known bridges: ${r.actualMeaning}</div>
+      </div>`;
     el.quizFeedbackSuperpower.classList.add("hidden");
   } else {
     el.quizFeedbackVerdict.textContent = isCorrect
       ? "✅ Nice catch! It's a False Friend."
       : "⚠️ Watch out — it's a False Friend!";
-    el.quizFeedbackDetail.innerHTML = `${tgtInfo.flag} <strong>${escapeHtml(r.tgt)}</strong> ≠ ${srcInfo.flag} <em>${escapeHtml(r.src)}</em>. Actually means: <strong>${escapeHtml(r.actualMeaning)}</strong>.`;
+    const reverseLine = r.lookalikeMeaning
+      ? `<div class="meaning-line">${srcInfo.flag} <strong>${escapeHtml(r.src)}</strong> → ${tgtInfo.flag} <strong>${escapeHtml(r.lookalikeMeaning)}</strong></div>`
+      : "";
+    el.quizFeedbackDetail.innerHTML = `
+      <div class="meaning-pair">
+        <div class="meaning-line">${tgtInfo.flag} <strong>${escapeHtml(r.tgt)}</strong> → ${srcInfo.flag} <strong>${escapeHtml(r.actualMeaning)}</strong></div>
+        ${reverseLine}
+      </div>`;
 
     if (r.superpower) {
       const spInfo = langInfo(r.superpower.lang);

@@ -82,15 +82,21 @@ def test_find_false_friends_flags_divergent_lookalike_and_skips_true_translation
         },
         src_to_tgt={
             "bookstore": {"librairie"},
+            "library": {"bibliothèque"},
             "important": {"important"},
         },
-        mutual_pairs={("bookstore", "librairie"), ("important", "important")},
+        mutual_pairs={
+            ("bookstore", "librairie"),
+            ("library", "bibliothèque"),
+            ("important", "important"),
+        },
     )
     emb = MockEmbeddingStore(
         {
             ("fr", "librairie"): [1.0, 0.0, 0.0],
             ("en", "bookstore"): [0.98, 0.1, 0.0],
             ("en", "library"): [0.1, 0.99, 0.0],
+            ("fr", "bibliothèque"): [0.12, 0.98, 0.0],
             ("fr", "important"): [0.0, 0.0, 1.0],
             ("en", "important"): [0.0, 0.0, 1.0],
         }
@@ -101,6 +107,7 @@ def test_find_false_friends_flags_divergent_lookalike_and_skips_true_translation
     assert ffs[0]["tgt"] == "librairie"
     assert ffs[0]["lookalike_src"] == "library"
     assert ffs[0]["actual_src"] == ["bookstore"]
+    assert ffs[0]["lookalike_tgt"] == ["bibliothèque"]
 
 
 def test_pivot_lexicons_composes_via_english() -> None:
