@@ -207,6 +207,11 @@ body {
   background: var(--chip-color, #64748b);
 }
 
+.flag-icon {
+  font-size: 1.05em;
+  line-height: 1;
+}
+
 .lang-chip.active {
   border-color: var(--chip-color, var(--primary));
   background: color-mix(in srgb, var(--chip-color, var(--primary)) 11%, white);

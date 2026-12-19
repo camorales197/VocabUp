@@ -12,18 +12,19 @@ class LanguageInfo:
     name: str
     native_name: str
     color: str
+    flag: str
 
 
 # Starter Latin-script languages; the pipeline itself works with any language
 # supported by wordfreq + simplemma + MUSE.
 LANGUAGES: dict[str, LanguageInfo] = {
-    "es": LanguageInfo(code="es", name="Spanish", native_name="Español", color="#e11d48"),
-    "fr": LanguageInfo(code="fr", name="French", native_name="Français", color="#2563eb"),
-    "en": LanguageInfo(code="en", name="English", native_name="English", color="#059669"),
-    "it": LanguageInfo(code="it", name="Italian", native_name="Italiano", color="#d97706"),
-    "pt": LanguageInfo(code="pt", name="Portuguese", native_name="Português", color="#7c3aed"),
-    "de": LanguageInfo(code="de", name="German", native_name="Deutsch", color="#0891b2"),
-    "nl": LanguageInfo(code="nl", name="Dutch", native_name="Nederlands", color="#ea580c"),
+    "es": LanguageInfo(code="es", name="Spanish", native_name="Español", color="#e11d48", flag="🇪🇸"),
+    "fr": LanguageInfo(code="fr", name="French", native_name="Français", color="#2563eb", flag="🇫🇷"),
+    "en": LanguageInfo(code="en", name="English", native_name="English", color="#059669", flag="🇬🇧"),
+    "it": LanguageInfo(code="it", name="Italian", native_name="Italiano", color="#d97706", flag="🇮🇹"),
+    "pt": LanguageInfo(code="pt", name="Portuguese", native_name="Português", color="#7c3aed", flag="🇵🇹"),
+    "de": LanguageInfo(code="de", name="German", native_name="Deutsch", color="#0891b2", flag="🇩🇪"),
+    "nl": LanguageInfo(code="nl", name="Dutch", native_name="Nederlands", color="#ea580c", flag="🇳🇱"),
 }
 
 

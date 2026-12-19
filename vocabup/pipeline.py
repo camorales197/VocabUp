@@ -343,6 +343,7 @@ def update_manifest(output_dir: Path) -> dict[str, Any]:
                 "name": info.name,
                 "native_name": info.native_name,
                 "color": info.color,
+                "flag": info.flag,
             }
         else:
             languages_meta[code] = {
@@ -350,6 +351,7 @@ def update_manifest(output_dir: Path) -> dict[str, Any]:
                 "name": code.upper(),
                 "native_name": code.upper(),
                 "color": "#475569",
+                "flag": "🌐",
             }
 
     manifest = {

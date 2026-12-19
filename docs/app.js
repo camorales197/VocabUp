@@ -54,15 +54,31 @@ const el = {
   btnExportAnki: document.getElementById("btn-export-anki"),
 };
 
+const DEFAULT_FLAGS = {
+  es: "🇪🇸",
+  fr: "🇫🇷",
+  en: "🇬🇧",
+  it: "🇮🇹",
+  pt: "🇵🇹",
+  de: "🇩🇪",
+  nl: "🇳🇱",
+};
+
 function langInfo(code) {
-  return (
-    state.manifest?.languages?.[code] || {
-      code,
-      name: code.toUpperCase(),
-      native_name: code.toUpperCase(),
-      color: "#64748b",
-    }
-  );
+  const fromManifest = state.manifest?.languages?.[code];
+  if (fromManifest) {
+    return {
+      ...fromManifest,
+      flag: fromManifest.flag || DEFAULT_FLAGS[code] || "🌐",
+    };
+  }
+  return {
+    code,
+    name: code.toUpperCase(),
+    native_name: code.toUpperCase(),
+    color: "#64748b",
+    flag: DEFAULT_FLAGS[code] || "🌐",
+  };
 }
 
 function escapeHtml(str) {
@@ -243,12 +259,12 @@ function renderStats() {
 
     const item = document.createElement("span");
     item.className = "legend-item";
-    item.innerHTML = `<span class="legend-dot" style="background:${info.color}"></span><strong>${escapeHtml(info.code.toUpperCase())}</strong> ${count.toLocaleString()} (${share.toFixed(0)}%)`;
+    item.innerHTML = `<span class="legend-dot" style="background:${info.color}"></span><span class="flag-icon">${info.flag}</span><strong>${escapeHtml(info.code.toUpperCase())}</strong> ${count.toLocaleString()} (${share.toFixed(0)}%)`;
     el.statBreakdownLegend.appendChild(item);
   }
 
   el.statFF.textContent = state.filteredFalseFriends.length.toLocaleString();
-  el.statFFSub.textContent = `Across ${state.sources.map((s) => s.toUpperCase()).join(" + ") || "—"}`;
+  el.statFFSub.textContent = `Across ${state.sources.map((s) => `${langInfo(s).flag} ${s.toUpperCase()}`).join(" + ") || "—"}`;
 
   el.tabCountCognates.textContent = state.filteredCognates.length.toLocaleString();
   el.tabCountFF.textContent = state.filteredFalseFriends.length.toLocaleString();
@@ -285,6 +301,7 @@ function renderTable() {
             const info = langInfo(b.lang);
             const cls = idx === 0 ? "bridge-pill primary" : "bridge-pill";
             return `<span class="${cls}" style="--lang-color:${info.color}" title="${escapeHtml(info.name)} • form ${Math.round(b.form_sim * 100)}% • semantic ${Math.round(b.sem_sim * 100)}%">
+              <span class="flag-icon">${info.flag}</span>
               <span class="lang-code">${escapeHtml(b.lang)}</span>
               <span>${escapeHtml(b.src)}</span>
             </span>`;
@@ -318,7 +335,10 @@ function renderTable() {
         const noteHtml =
           ff.true_friend_bridges.length > 0
             ? ff.true_friend_bridges
-                .map((b) => `<span class="true-friend-note">✓ True friend in ${escapeHtml(b.lang.toUpperCase())}: ${escapeHtml(b.src)}</span>`)
+                .map((b) => {
+                  const bInfo = langInfo(b.lang);
+                  return `<span class="true-friend-note">✓ True friend in ${bInfo.flag} ${escapeHtml(b.lang.toUpperCase())}: ${escapeHtml(b.src)}</span>`;
+                })
                 .join(" ")
             : `<span class="muted">Divergent meaning (${Math.round(ff.sem_sim * 100)}% sem)</span>`;
 
@@ -327,6 +347,7 @@ function renderTable() {
           <td><span class="target-word">${escapeHtml(ff.tgt)}</span></td>
           <td>
             <span class="bridge-pill primary" style="--lang-color:${info.color}">
+              <span class="flag-icon">${info.flag}</span>
               <span class="lang-code">${escapeHtml(ff.source_lang)}</span>
               <span>${escapeHtml(ff.lookalike_src)}</span>
             </span>
@@ -357,7 +378,7 @@ function renderLanguageControls() {
   el.targetSelect.innerHTML = targets
     .map((code) => {
       const info = langInfo(code);
-      return `<option value="${escapeHtml(code)}" ${code === state.target ? "selected" : ""}>${escapeHtml(info.name)} (${escapeHtml(info.native_name)})</option>`;
+      return `<option value="${escapeHtml(code)}" ${code === state.target ? "selected" : ""}>${info.flag} ${escapeHtml(info.name)} (${escapeHtml(info.native_name)})</option>`;
     })
     .join("");
 
@@ -370,27 +391,31 @@ function renderLanguageControls() {
     btn.type = "button";
     btn.className = `lang-chip ${active ? "active" : ""}`;
     btn.style.setProperty("--chip-color", info.color);
-    btn.innerHTML = `<span class="dot"></span>${escapeHtml(info.name)} (${escapeHtml(code.toUpperCase())})`;
+    btn.innerHTML = `<span class="flag-icon">${info.flag}</span>${escapeHtml(info.name)} (${escapeHtml(code.toUpperCase())})`;
     btn.addEventListener("click", () => toggleSource(code));
     el.sourceChips.appendChild(btn);
   }
 
   // Presets relevant to the current target language
+  const tgtFlag = langInfo(state.target).flag;
+  const tgtLabel = `${tgtFlag} ${state.target.toUpperCase()}`;
+  const fmtSrc = (codes) => codes.map((c) => `${langInfo(c).flag} ${c.toUpperCase()}`).join(" + ");
+
   const presets = [];
-  if (sources.includes("es")) presets.push({ label: `ES → ${state.target.toUpperCase()}`, sources: ["es"] });
-  if (sources.includes("en")) presets.push({ label: `EN → ${state.target.toUpperCase()}`, sources: ["en"] });
-  if (sources.includes("nl")) presets.push({ label: `NL → ${state.target.toUpperCase()}`, sources: ["nl"] });
+  if (sources.includes("es")) presets.push({ label: `${fmtSrc(["es"])} → ${tgtLabel}`, sources: ["es"] });
+  if (sources.includes("en")) presets.push({ label: `${fmtSrc(["en"])} → ${tgtLabel}`, sources: ["en"] });
+  if (sources.includes("nl")) presets.push({ label: `${fmtSrc(["nl"])} → ${tgtLabel}`, sources: ["nl"] });
   if (sources.includes("es") && sources.includes("en")) {
-    presets.push({ label: `ES + EN → ${state.target.toUpperCase()}`, sources: ["es", "en"] });
+    presets.push({ label: `${fmtSrc(["es", "en"])} → ${tgtLabel}`, sources: ["es", "en"] });
   }
   if (["es", "en", "fr"].every((s) => sources.includes(s))) {
-    presets.push({ label: `ES + EN + FR → ${state.target.toUpperCase()}`, sources: ["es", "en", "fr"] });
+    presets.push({ label: `${fmtSrc(["es", "en", "fr"])} → ${tgtLabel}`, sources: ["es", "en", "fr"] });
   }
   if (["es", "en", "it", "pt"].every((s) => sources.includes(s))) {
-    presets.push({ label: `ES + EN + IT + PT → ${state.target.toUpperCase()}`, sources: ["es", "en", "it", "pt"] });
+    presets.push({ label: `${fmtSrc(["es", "en", "it", "pt"])} → ${tgtLabel}`, sources: ["es", "en", "it", "pt"] });
   }
   if (sources.length >= 4) {
-    presets.push({ label: `All ${sources.length} → ${state.target.toUpperCase()}`, sources: [...sources] });
+    presets.push({ label: `🌐 All ${sources.length} → ${tgtLabel}`, sources: [...sources] });
   }
 
   el.presetButtons.innerHTML = "";
